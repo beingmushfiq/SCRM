@@ -1,0 +1,75 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: scrm-backend
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./backend:/var/www
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - scrm-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: scrm-nginx
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    volumes:
+      - ./backend:/var/www
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - scrm-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: scrm-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: scrm
+      MYSQL_ROOT_PASSWORD: ""
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - scrm-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: scrm-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - scrm-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: scrm-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      - nginx
+    networks:
+      - scrm-network
+
+networks:
+  scrm-network:
+    driver: bridge
+
+volumes:
+  mysql-data:
