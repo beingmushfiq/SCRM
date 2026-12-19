@@ -4,15 +4,18 @@ namespace App\Models;
 
 use App\Enums\TaskPriority;
 use App\Enums\TaskStatus;
+use App\Traits\Auditable;
+use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Task extends Model
 {
-    use HasFactory;
+    use Auditable, BelongsToTenant, HasFactory;
 
     protected $fillable = [
+        'tenant_id',
         'assigned_to',
         'assigned_by',
         'title',

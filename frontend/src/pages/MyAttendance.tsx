@@ -81,11 +81,11 @@ export function MyAttendance() {
   const lateCount = records.filter((r) => r.status === 'late').length
   const partialCount = records.filter((r) => r.status === 'partial').length
   const absentCount = records.filter((r) => r.status === 'absent').length
-  const totalHours = records.reduce((sum, r) => sum + r.totalHours, 0)
+  const total_hours = records.reduce((sum, r) => sum + (r.total_hours ?? 0), 0)
 
-  const isLoggedIn = todayRecord?.loginTime && !todayRecord?.logoutTime
-  const currentHours = todayRecord?.loginTime
-    ? ((new Date().getTime() - new Date(todayRecord.loginTime).getTime()) / (1000 * 60 * 60)).toFixed(1)
+  const isLoggedIn = todayRecord?.login_time && !todayRecord?.logout_time
+  const currentHours = todayRecord?.login_time
+    ? ((new Date().getTime() - new Date(todayRecord.login_time).getTime()) / (1000 * 60 * 60)).toFixed(1)
     : '0.0'
 
   const columns = [
@@ -95,26 +95,26 @@ export function MyAttendance() {
       render: (row: Attendance) => formatDate(row.date),
     },
     {
-      key: 'loginTime',
+      key: 'login_time',
       header: 'Login Time',
       render: (row: Attendance) =>
-        row.loginTime
-          ? new Date(row.loginTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        row.login_time
+          ? new Date(row.login_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
           : '-',
     },
     {
-      key: 'logoutTime',
+      key: 'logout_time',
       header: 'Logout Time',
       render: (row: Attendance) =>
-        row.logoutTime
-          ? new Date(row.logoutTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        row.logout_time
+          ? new Date(row.logout_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
           : '-',
     },
     {
-      key: 'totalHours',
+      key: 'total_hours',
       header: 'Total Hours',
       render: (row: Attendance) => (
-        <span className="font-medium">{row.totalHours.toFixed(1)}h</span>
+        <span className="font-medium">{(row.total_hours ?? 0).toFixed(1)}h</span>
       ),
     },
     {
@@ -151,7 +151,7 @@ export function MyAttendance() {
                     <span className="flex items-center gap-1 font-medium text-green-600">
                       <CheckCircle className="h-4 w-4" /> Clocked In
                     </span>
-                  ) : todayRecord?.logoutTime ? (
+                  ) : todayRecord?.logout_time ? (
                     <span className="flex items-center gap-1 font-medium text-muted-foreground">
                       <XCircle className="h-4 w-4" /> Clocked Out
                     </span>
@@ -161,21 +161,21 @@ export function MyAttendance() {
                     </span>
                   )}
                 </div>
-                {todayRecord?.loginTime && (
+                {todayRecord?.login_time && (
                   <div className="flex items-center gap-2">
                     <LogIn className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">
-                      Login: {new Date(todayRecord.loginTime).toLocaleTimeString('en-US', {
+                      Login: {new Date(todayRecord.login_time).toLocaleTimeString('en-US', {
                         hour: '2-digit', minute: '2-digit',
                       })}
                     </span>
                   </div>
                 )}
-                {todayRecord?.logoutTime && (
+                {todayRecord?.logout_time && (
                   <div className="flex items-center gap-2">
                     <LogOut className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">
-                      Logout: {new Date(todayRecord.logoutTime).toLocaleTimeString('en-US', {
+                      Logout: {new Date(todayRecord.logout_time).toLocaleTimeString('en-US', {
                         hour: '2-digit', minute: '2-digit',
                       })}
                     </span>
@@ -264,7 +264,7 @@ export function MyAttendance() {
             <Clock className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalHours.toFixed(1)}h</div>
+            <div className="text-2xl font-bold">{total_hours.toFixed(1)}h</div>
           </CardContent>
         </Card>
       </div>

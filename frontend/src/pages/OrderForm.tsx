@@ -23,13 +23,13 @@ import { post, get } from '@/lib/api'
 import type { Customer, User, ApiResponse } from '@/types'
 
 const orderSchema = z.object({
-  customerId: z.string().min(1, 'Customer is required'),
-  productName: z.string().min(1, 'Product name is required'),
+  customer_id: z.string().min(1, 'Customer is required'),
+  product_name: z.string().min(1, 'Product name is required'),
   quantity: z.coerce.number().min(1, 'Quantity must be at least 1'),
   price: z.coerce.number().min(0, 'Price must be a positive number'),
-  orderNotes: z.string().optional(),
+  order_notes: z.string().optional(),
   source: z.string().min(1, 'Source is required'),
-  assignedAgent: z.string().optional(),
+  assigned_agent: z.string().optional(),
 })
 
 type OrderFormData = z.infer<typeof orderSchema>
@@ -59,13 +59,13 @@ export function OrderForm() {
   } = useForm<OrderFormData>({
     resolver: zodResolver(orderSchema) as Resolver<OrderFormData>,
     defaultValues: {
-      customerId: '',
-      productName: '',
+      customer_id: '',
+      product_name: '',
       quantity: 1,
       price: 0,
-      orderNotes: '',
+      order_notes: '',
       source: '',
-      assignedAgent: '',
+      assigned_agent: '',
     },
   })
 
@@ -98,7 +98,7 @@ export function OrderForm() {
     setSearchingCustomers(true)
     try {
       const res = await get<ApiResponse<{ data: Customer[] }>>('/customers', {
-        params: { search: query, perPage: 10 },
+        params: { search: query, per_page: 10 },
       })
       const data = res.data.data
       setCustomerResults(Array.isArray(data) ? data : data.data || [])
@@ -129,8 +129,8 @@ export function OrderForm() {
 
   const selectCustomer = (customer: Customer) => {
     setSelectedCustomer(customer)
-    setValue('customerId', customer.id)
-    setCustomerSearch(customer.customerName)
+    setValue('customer_id', String(customer.id))
+    setCustomerSearch(customer.customer_name)
     setShowDropdown(false)
   }
 
@@ -171,11 +171,11 @@ export function OrderForm() {
                   id="customerSearch"
                   placeholder="Search by name or phone..."
                   className="pl-9"
-                  value={selectedCustomer ? selectedCustomer.customerName : customerSearch}
+                  value={selectedCustomer ? selectedCustomer.customer_name : customerSearch}
                   onChange={(e) => {
                     setCustomerSearch(e.target.value)
                     setSelectedCustomer(null)
-                    setValue('customerId', '')
+                    setValue('customer_id', '')
                     setShowDropdown(true)
                   }}
                   onFocus={() => {
@@ -197,7 +197,7 @@ export function OrderForm() {
                       className="flex w-full flex-col px-4 py-2 text-left text-sm hover:bg-accent"
                       onClick={() => selectCustomer(customer)}
                     >
-                      <span className="font-medium">{customer.customerName}</span>
+                      <span className="font-medium">{customer.customer_name}</span>
                       <span className="text-xs text-muted-foreground">
                         {customer.phone} • {customer.district || 'N/A'}
                       </span>
@@ -211,14 +211,14 @@ export function OrderForm() {
                 </div>
               )}
             </div>
-            <input type="hidden" {...register('customerId')} />
-            {errors.customerId && (
-              <p className="mt-1 text-sm text-destructive">{errors.customerId.message}</p>
+            <input type="hidden" {...register('customer_id')} />
+            {errors.customer_id && (
+              <p className="mt-1 text-sm text-destructive">{errors.customer_id.message}</p>
             )}
             {selectedCustomer && (
               <div className="mt-2 rounded-md border bg-muted/50 p-3">
                 <p className="text-sm">
-                  <span className="font-medium">{selectedCustomer.customerName}</span>
+                  <span className="font-medium">{selectedCustomer.customer_name}</span>
                   {' '}• {selectedCustomer.phone}
                   {selectedCustomer.district && ` • ${selectedCustomer.district}`}
                 </p>
@@ -233,14 +233,14 @@ export function OrderForm() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="productName">Product Name *</Label>
+              <Label htmlFor="product_name">Product Name *</Label>
               <Input
-                id="productName"
+                id="product_name"
                 placeholder="Product name"
-                {...register('productName')}
+                {...register('product_name')}
               />
-              {errors.productName && (
-                <p className="text-sm text-destructive">{errors.productName.message}</p>
+              {errors.product_name && (
+                <p className="text-sm text-destructive">{errors.product_name.message}</p>
               )}
             </div>
 
@@ -273,11 +273,11 @@ export function OrderForm() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="orderNotes">Notes</Label>
+              <Label htmlFor="order_notes">Notes</Label>
               <Textarea
-                id="orderNotes"
+                id="order_notes"
                 placeholder="Additional order notes..."
-                {...register('orderNotes')}
+                {...register('order_notes')}
               />
             </div>
 
@@ -308,8 +308,8 @@ export function OrderForm() {
               <div className="space-y-2">
                 <Label>Assigned Agent</Label>
                 <Select
-                  value={watch('assignedAgent')}
-                  onValueChange={(value) => setValue('assignedAgent', value)}
+                  value={watch('assigned_agent')}
+                  onValueChange={(value) => setValue('assigned_agent', value)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select agent (optional)" />
@@ -321,7 +321,7 @@ export function OrderForm() {
                       </SelectItem>
                     ) : (
                       agents.map((agent) => (
-                        <SelectItem key={agent.id} value={agent.id}>
+                        <SelectItem key={agent.id} value={String(agent.id)}>
                           {agent.name}
                         </SelectItem>
                       ))

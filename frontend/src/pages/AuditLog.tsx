@@ -93,20 +93,21 @@ export function AuditLog() {
     fetchUsers()
   }, [fetchUsers])
 
-  const getUserName = (userId: string) => {
-    const user = users.find((u) => u.id === userId)
-    return user?.name ?? userId
+  const getUserName = (user_id: number | string | null | undefined) => {
+    if (user_id === null || user_id === undefined) return 'System'
+    const user = users.find((u) => String(u.id) === String(user_id))
+    return user?.name ?? String(user_id)
   }
 
-  const renderDiffView = (oldValues: Record<string, unknown>, newValues: Record<string, unknown>) => {
-    const allKeys = new Set([...Object.keys(oldValues), ...Object.keys(newValues)])
+  const renderDiffView = (old_values: Record<string, unknown>, new_values: Record<string, unknown>) => {
+    const allKeys = new Set([...Object.keys(old_values), ...Object.keys(new_values)])
     if (allKeys.size === 0) return <p className="text-sm text-muted-foreground">No changes recorded</p>
 
     return (
       <div className="space-y-2">
         {Array.from(allKeys).map((key) => {
-          const oldVal = oldValues[key]
-          const newVal = newValues[key]
+          const oldVal = old_values[key]
+          const newVal = new_values[key]
           const isChanged = JSON.stringify(oldVal) !== JSON.stringify(newVal)
 
           return (
@@ -141,17 +142,17 @@ export function AuditLog() {
 
   const columns = [
     {
-      key: 'createdAt',
+      key: 'created_at',
       header: 'Timestamp',
       render: (row: AuditLogType) => (
-        <span className="text-xs">{formatDateTime(row.createdAt)}</span>
+        <span className="text-xs">{formatDateTime(row.created_at)}</span>
       ),
     },
     {
-      key: 'userId',
+      key: 'user_id',
       header: 'User',
       render: (row: AuditLogType) => (
-        <span className="font-medium">{getUserName(row.userId)}</span>
+        <span className="font-medium">{getUserName(row.user_id)}</span>
       ),
     },
     {
@@ -164,17 +165,17 @@ export function AuditLog() {
       ),
     },
     {
-      key: 'modelType',
+      key: 'model_type',
       header: 'Model',
       render: (row: AuditLogType) => (
-        <span className="text-sm">{row.modelType}</span>
+        <span className="text-sm">{row.model_type}</span>
       ),
     },
     {
       key: 'details',
       header: 'Details',
       render: (row: AuditLogType) => {
-        const hasChanges = Object.keys(row.oldValues ?? {}).length > 0 || Object.keys(row.newValues ?? {}).length > 0
+        const hasChanges = Object.keys(row.old_values ?? {}).length > 0 || Object.keys(row.new_values ?? {}).length > 0
         return hasChanges ? (
           <Button
             variant="ghost"
@@ -193,10 +194,10 @@ export function AuditLog() {
       },
     },
     {
-      key: 'ipAddress',
+      key: 'ip_address',
       header: 'IP Address',
       render: (row: AuditLogType) => (
-        <span className="font-mono text-xs">{row.ipAddress || '-'}</span>
+        <span className="font-mono text-xs">{row.ip_address || '-'}</span>
       ),
     },
   ]
@@ -240,7 +241,7 @@ export function AuditLog() {
                 <SelectContent>
                   <SelectItem value="all">All Users</SelectItem>
                   {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
+                    <SelectItem key={user.id} value={String(user.id)}>
                       {user.name}
                     </SelectItem>
                   ))}
@@ -289,18 +290,18 @@ export function AuditLog() {
                 </div>
                 <div>
                   <span className="text-muted-foreground">Model:</span>{' '}
-                  <span className="font-medium">{expandedLog.modelType}</span>
+                  <span className="font-medium">{expandedLog.model_type}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">User:</span>{' '}
-                  <span className="font-medium">{getUserName(expandedLog.userId)}</span>
+                  <span className="font-medium">{getUserName(expandedLog.user_id)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground">Time:</span>{' '}
-                  <span className="font-medium">{formatDateTime(expandedLog.createdAt)}</span>
+                  <span className="font-medium">{formatDateTime(expandedLog.created_at)}</span>
                 </div>
               </div>
-              {renderDiffView(expandedLog.oldValues ?? {}, expandedLog.newValues ?? {})}
+              {renderDiffView(expandedLog.old_values ?? {}, expandedLog.new_values ?? {})}
             </div>
           )}
         </DialogContent>

@@ -12,7 +12,7 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import { get } from '@/lib/api'
-import type { Customer, Order, Return, Exchange, OrderHistory, ApiResponse } from '@/types'
+import type { Customer, Order, ReturnOrder as Return, Exchange, OrderHistory, ApiResponse } from '@/types'
 
 interface TimelineEvent {
   id: string
@@ -64,9 +64,9 @@ export function CustomerDetail() {
           timelineEvents.push({
             id: `order-${order.id}`,
             type: 'order',
-            title: `Order placed - ${order.productName}`,
+            title: `Order placed - ${order.product_name}`,
             description: `Qty: ${order.quantity}, Price: ৳${order.price.toLocaleString()}`,
-            date: order.createdAt,
+            date: order.created_at,
           })
 
           try {
@@ -78,9 +78,9 @@ export function CustomerDetail() {
                 timelineEvents.push({
                   id: `status-${h.id}`,
                   type: 'status_change',
-                  title: `Status changed: ${h.oldStatus} → ${h.newStatus}`,
-                  description: `Updated by ${h.updatedBy}`,
-                  date: h.updatedAt,
+                  title: `Status changed: ${h.old_status} → ${h.new_status}`,
+                  description: `Updated by ${h.updated_by}`,
+                  date: h.updated_at,
                 })
               }
             }
@@ -127,9 +127,9 @@ export function CustomerDetail() {
       events.push({
         id: `order-${order.id}`,
         type: 'order',
-        title: `Order placed - ${order.productName}`,
+        title: `Order placed - ${order.product_name}`,
         description: `Qty: ${order.quantity}, Price: ৳${order.price.toLocaleString()} (${order.status})`,
-        date: order.createdAt,
+        date: order.created_at,
       })
     }
 
@@ -139,7 +139,7 @@ export function CustomerDetail() {
         type: 'return',
         title: `Return requested`,
         description: `Reason: ${ret.reason} (${ret.status})`,
-        date: ret.createdAt,
+        date: ret.created_at,
       })
     }
 
@@ -149,7 +149,7 @@ export function CustomerDetail() {
         type: 'exchange',
         title: `Exchange requested`,
         description: `Reason: ${exchange.reason} (${exchange.status})`,
-        date: exchange.createdAt,
+        date: exchange.created_at,
       })
     }
 
@@ -157,9 +157,9 @@ export function CustomerDetail() {
       events.push({
         id: `status-${h.id}`,
         type: 'status_change',
-        title: `Status changed: ${h.oldStatus} → ${h.newStatus}`,
-        description: `Updated by ${h.updatedBy}`,
-        date: h.updatedAt,
+        title: `Status changed: ${h.old_status} → ${h.new_status}`,
+        description: `Updated by ${h.updated_by}`,
+        date: h.updated_at,
       })
     }
 
@@ -212,10 +212,10 @@ export function CustomerDetail() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={customer.customerName}
+        title={customer.customer_name}
         breadcrumbs={[
           { label: 'Customers', href: '/customers' },
-          { label: customer.customerName },
+          { label: customer.customer_name },
         ]}
       />
 
@@ -231,7 +231,7 @@ export function CustomerDetail() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Full Name</p>
-              <p className="font-medium">{customer.customerName}</p>
+              <p className="font-medium">{customer.customer_name}</p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground flex items-center gap-1">
@@ -239,12 +239,12 @@ export function CustomerDetail() {
               </p>
               <p className="font-medium">{customer.phone}</p>
             </div>
-            {customer.secondaryPhone && (
+            {customer.secondary_phone && (
               <div className="space-y-1">
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <Phone className="h-3 w-3" /> Secondary Phone
                 </p>
-                <p className="font-medium">{customer.secondaryPhone}</p>
+                <p className="font-medium">{customer.secondary_phone}</p>
               </div>
             )}
             {customer.address && (
@@ -269,11 +269,11 @@ export function CustomerDetail() {
             )}
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Created</p>
-              <p className="font-medium">{formatDateTime(customer.createdAt)}</p>
+              <p className="font-medium">{formatDateTime(customer.created_at)}</p>
             </div>
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Last Updated</p>
-              <p className="font-medium">{formatDateTime(customer.updatedAt)}</p>
+              <p className="font-medium">{formatDateTime(customer.updated_at)}</p>
             </div>
           </div>
         </CardContent>
@@ -321,14 +321,14 @@ export function CustomerDetail() {
                           className="border-b transition-colors hover:bg-muted/50 cursor-pointer"
                           onClick={() => navigate(`/orders/${order.id}`)}
                         >
-                          <td className="px-4 py-3 font-mono text-xs">{order.id.slice(0, 8)}...</td>
-                          <td className="px-4 py-3">{order.productName}</td>
+                          <td className="px-4 py-3 font-mono text-xs">#{order.id}</td>
+                          <td className="px-4 py-3">{order.product_name}</td>
                           <td className="px-4 py-3">{order.quantity}</td>
                           <td className="px-4 py-3">৳{order.price.toLocaleString()}</td>
                           <td className="px-4 py-3">
                             <StatusBadge status={order.status} />
                           </td>
-                          <td className="px-4 py-3">{formatDate(order.createdAt)}</td>
+                          <td className="px-4 py-3">{formatDate(order.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -368,14 +368,14 @@ export function CustomerDetail() {
                     <tbody>
                       {returns.map((ret) => (
                         <tr key={ret.id} className="border-b transition-colors hover:bg-muted/50">
-                          <td className="px-4 py-3 font-mono text-xs">{ret.id.slice(0, 8)}...</td>
-                          <td className="px-4 py-3 font-mono text-xs">{ret.orderId.slice(0, 8)}...</td>
+                          <td className="px-4 py-3 font-mono text-xs">#{ret.id}</td>
+                          <td className="px-4 py-3 font-mono text-xs">#{ret.order_id}</td>
                           <td className="px-4 py-3">{ret.reason}</td>
                           <td className="px-4 py-3">
                             <StatusBadge status={ret.status} />
                           </td>
                           <td className="px-4 py-3">{ret.resolution || '-'}</td>
-                          <td className="px-4 py-3">{formatDate(ret.createdAt)}</td>
+                          <td className="px-4 py-3">{formatDate(ret.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -415,14 +415,14 @@ export function CustomerDetail() {
                     <tbody>
                       {exchanges.map((exchange) => (
                         <tr key={exchange.id} className="border-b transition-colors hover:bg-muted/50">
-                          <td className="px-4 py-3 font-mono text-xs">{exchange.id.slice(0, 8)}...</td>
-                          <td className="px-4 py-3 font-mono text-xs">{exchange.orderId.slice(0, 8)}...</td>
+                          <td className="px-4 py-3 font-mono text-xs">#{exchange.id}</td>
+                          <td className="px-4 py-3 font-mono text-xs">#{exchange.order_id}</td>
                           <td className="px-4 py-3">{exchange.reason}</td>
                           <td className="px-4 py-3">
                             <StatusBadge status={exchange.status} />
                           </td>
                           <td className="px-4 py-3">{exchange.resolution || '-'}</td>
-                          <td className="px-4 py-3">{formatDate(exchange.createdAt)}</td>
+                          <td className="px-4 py-3">{formatDate(exchange.created_at)}</td>
                         </tr>
                       ))}
                     </tbody>

@@ -2,13 +2,18 @@
 
 namespace App\Models;
 
+use App\Traits\Auditable;
+use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 
 class Setting extends Model
 {
+    use Auditable, BelongsToTenant;
+
     public $timestamps = false;
 
     protected $fillable = [
+        'tenant_id',
         'key',
         'value',
         'group',

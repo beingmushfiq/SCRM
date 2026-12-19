@@ -29,7 +29,7 @@ import type { User } from '@/types'
 /* eslint-disable react-hooks/set-state-in-effect */
 
 interface PerformanceData {
-  userId: string
+  user_id: string
   userName: string
   overallScore: number
   ordersScore: number
@@ -40,7 +40,7 @@ interface PerformanceData {
 }
 
 interface ComparisonRow {
-  userId: string
+  user_id: string
   userName: string
   overallScore: number
   ordersScore: number
@@ -92,7 +92,7 @@ export function AgentPerformance() {
   const mapToPerformanceData = (raw: { user?: { id: string; name: string }; performance?: Record<string, unknown> }): PerformanceData => {
     const perf = raw.performance ?? {}
     return {
-      userId: String(raw.user?.id ?? ''),
+      user_id: String(raw.user?.id ?? ''),
       userName: String(raw.user?.name ?? ''),
       overallScore: Number(perf.overall_score ?? 0),
       ordersScore: Number(perf.order_score ?? 0),
@@ -106,7 +106,7 @@ export function AgentPerformance() {
   const mapToComparisonRow = (raw: { user?: { id: string; name: string }; performance?: Record<string, unknown> }): ComparisonRow => {
     const perf = raw.performance ?? {}
     return {
-      userId: String(raw.user?.id ?? ''),
+      user_id: String(raw.user?.id ?? ''),
       userName: String(raw.user?.name ?? ''),
       overallScore: Number(perf.overall_score ?? 0),
       ordersScore: Number(perf.order_score ?? 0),
@@ -117,12 +117,12 @@ export function AgentPerformance() {
     }
   }
 
-  const fetchPerformance = useCallback(async (userId: string) => {
-    if (!userId) return
+  const fetchPerformance = useCallback(async (user_id: string) => {
+    if (!user_id) return
     setLoading(true)
     try {
       const [perfRes, compRes] = await Promise.all([
-        get<{ data?: { user?: { id: string; name: string }; performance?: Record<string, unknown> } }>(`/performance/${userId}`),
+        get<{ data?: { user?: { id: string; name: string }; performance?: Record<string, unknown> } }>(`/performance/${user_id}`),
         get<{ data?: Array<{ user?: { id: string; name: string }; performance?: Record<string, unknown> }> }>('/performance'),
       ])
 
@@ -222,7 +222,7 @@ export function AgentPerformance() {
                 </SelectTrigger>
                 <SelectContent>
                   {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
+                    <SelectItem key={user.id} value={String(user.id)}>
                       {user.name} ({user.role})
                     </SelectItem>
                   ))}

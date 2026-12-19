@@ -112,8 +112,8 @@ export function UserManagement() {
       email: user.email,
       password: '',
       role: user.role,
-      phone: user.phone,
-      shift: user.shift,
+      phone: user.phone ?? '',
+      shift: user.shift ?? 'morning',
       status: user.status,
     })
     setDialogOpen(true)
@@ -151,13 +151,13 @@ export function UserManagement() {
   }
 
   const toggleStatus = async (user: User) => {
-    const newStatus: UserStatus = user.status === 'active' ? 'inactive' : 'active'
+    const new_status: UserStatus = user.status === 'active' ? 'inactive' : 'active'
     try {
-      await put(`/users/${user.id}`, { status: newStatus })
+      await put(`/users/${user.id}`, { status: new_status })
       setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? { ...u, status: newStatus } : u))
+        prev.map((u) => (u.id === user.id ? { ...u, status: new_status } : u))
       )
-      toast.success(`User ${newStatus === 'active' ? 'activated' : 'deactivated'}`)
+      toast.success(`User ${new_status === 'active' ? 'activated' : 'deactivated'}`)
     } catch {
       toast.error('Failed to update user status')
     }
@@ -196,9 +196,9 @@ export function UserManagement() {
       header: 'Shift',
     },
     {
-      key: 'createdAt',
+      key: 'created_at',
       header: 'Created',
-      render: (row: User) => formatDate(row.createdAt),
+      render: (row: User) => formatDate(row.created_at),
     },
     {
       key: 'actions',

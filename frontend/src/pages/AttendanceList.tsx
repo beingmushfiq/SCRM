@@ -75,23 +75,23 @@ export function AttendanceList() {
     fetchUsers()
   }, [fetchUsers])
 
-  const getUserName = (userId: string) => {
-    const user = users.find((u) => u.id === userId)
-    return user?.name ?? userId
+  const getUserName = (user_id: number | string) => {
+    const user = users.find((u) => String(u.id) === String(user_id))
+    return user?.name ?? String(user_id)
   }
 
   const presentCount = records.filter((r) => r.status === 'present').length
   const lateCount = records.filter((r) => r.status === 'late').length
   const partialCount = records.filter((r) => r.status === 'partial').length
   const absentCount = records.filter((r) => r.status === 'absent').length
-  const totalHours = records.reduce((sum, r) => sum + r.totalHours, 0)
+  const total_hours = records.reduce((sum, r) => sum + (r.total_hours ?? 0), 0)
 
   const columns = [
     {
-      key: 'userId',
+      key: 'user_id',
       header: 'User Name',
       render: (row: Attendance) => (
-        <span className="font-medium">{getUserName(row.userId)}</span>
+        <span className="font-medium">{getUserName(row.user_id)}</span>
       ),
     },
     {
@@ -100,26 +100,26 @@ export function AttendanceList() {
       render: (row: Attendance) => formatDate(row.date),
     },
     {
-      key: 'loginTime',
+      key: 'login_time',
       header: 'Login Time',
       render: (row: Attendance) =>
-        row.loginTime
-          ? new Date(row.loginTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        row.login_time
+          ? new Date(row.login_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
           : '-',
     },
     {
-      key: 'logoutTime',
+      key: 'logout_time',
       header: 'Logout Time',
       render: (row: Attendance) =>
-        row.logoutTime
-          ? new Date(row.logoutTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+        row.logout_time
+          ? new Date(row.logout_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
           : '-',
     },
     {
-      key: 'totalHours',
+      key: 'total_hours',
       header: 'Total Hours',
       render: (row: Attendance) => (
-        <span className="font-medium">{row.totalHours.toFixed(1)}h</span>
+        <span className="font-medium">{(row.total_hours ?? 0).toFixed(1)}h</span>
       ),
     },
     {
@@ -223,7 +223,7 @@ export function AttendanceList() {
                 <SelectContent>
                   <SelectItem value="all">All Employees</SelectItem>
                   {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
+                    <SelectItem key={user.id} value={String(user.id)}>
                       {user.name}
                     </SelectItem>
                   ))}
@@ -231,7 +231,7 @@ export function AttendanceList() {
               </Select>
             </div>
             <div className="text-sm text-muted-foreground">
-              Total Hours: <span className="font-bold">{totalHours.toFixed(1)}h</span>
+              Total Hours: <span className="font-bold">{total_hours.toFixed(1)}h</span>
             </div>
           </div>
         </CardContent>

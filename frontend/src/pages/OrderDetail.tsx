@@ -11,6 +11,8 @@ import {
   User,
   FileText,
   ArrowRight,
+  Download,
+  Wallet,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,9 +40,9 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { formatDateTime, formatCurrency } from '@/lib/utils'
-import { get, put } from '@/lib/api'
+import api, { get, post, put } from '@/lib/api'
 
-import type { Order, Customer, OrderHistory, ApiResponse, OrderStatus } from '@/types'
+import type { Order, Customer, OrderHistory, ApiResponse, OrderStatus, Shipment, Payment } from '@/types'
 
 // Define valid next statuses for each status
 const VALID_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -80,7 +82,7 @@ export function OrderDetail() {
 
   // Status update dialog
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
-  const [newStatus, setNewStatus] = useState<OrderStatus>('new')
+  const [new_status, setNewStatus] = useState<OrderStatus>('new')
   const [updating, setUpdating] = useState(false)
 
   const fetchData = useCallback(async () => {
@@ -90,12 +92,12 @@ export function OrderDetail() {
       const orderRes = await get<ApiResponse<Order>>(`/orders/${id}`)
       const orderData = orderRes.data.data
       setOrder(orderData)
-      setNotes(orderData.orderNotes || '')
+      setNotes(orderData.order_notes || '')
 
       // Fetch customer
       try {
         const custRes = await get<ApiResponse<Customer>>(
-          `/customers/${orderData.customerId}`
+          `/customers/${orderData.customer_id}`
         )
         setCustomer(custRes.data.data)
       } catch {
@@ -127,10 +129,10 @@ export function OrderDetail() {
 
 
   const handleStatusUpdate = async () => {
-    if (!order || newStatus === order.status) return
+    if (!order || new_status === order.status) return
     setUpdating(true)
     try {
-      await put(`/orders/${order.id}/status`, { status: newStatus })
+      await put(`/orders/${order.id}/status`, { status: new_status })
       toast.success('Order status updated')
       setStatusDialogOpen(false)
       fetchData()
@@ -144,9 +146,9 @@ export function OrderDetail() {
   const handleNotesUpdate = async () => {
     if (!order) return
     try {
-      await put(`/orders/${order.id}`, { orderNotes: notes })
+      await put(`/orders/${order.id}`, { order_notes: notes })
       toast.success('Notes updated')
-      setOrder({ ...order, orderNotes: notes })
+      setOrder({ ...order, order_notes: notes })
     } catch {
       toast.error('Failed to update notes')
     }
@@ -174,12 +176,72 @@ export function OrderDetail() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={`Order #${order.id.slice(0, 8)}...`}
+        title={`Order #${order.id}`}
         breadcrumbs={[
           { label: 'Orders', href: '/orders' },
-          { label: `Order #${order.id.slice(0, 8)}` },
+          { label: `Order #${order.id}` },
         ]}
       />
+
+      {/* Phase 3 Logistics & Payment Quick Actions */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(['steadfast', 'pathao', 'redx'] as const).map((courier) => (
+          <Button
+            key={courier}
+            size="sm"
+            variant="outline"
+            onClick={async () => {
+              try {
+                const res = await post<ApiResponse<Shipment>>(`/orders/${order.id}/ship`, { provider: courier })
+                toast.success(`Shipped via ${courier}: ${res.data.data.tracking_code}`)
+                void fetchData()
+              } catch {
+                toast.error(`Failed to book ${courier}`)
+              }
+            }}
+          >
+            <Truck className="mr-1.5 h-3.5 w-3.5" /> Ship ({courier})
+          </Button>
+        ))}
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            try {
+              const res = await api.get(`/orders/${order.id}/label`, { responseType: 'blob' })
+              const url = window.URL.createObjectURL(new Blob([res.data]))
+              const a = document.createElement('a')
+              a.href = url
+              a.download = `shipping-label-order-${order.id}.pdf`
+              document.body.appendChild(a)
+              a.click()
+              a.remove()
+              window.URL.revokeObjectURL(url)
+            } catch {
+              toast.error('Failed to download shipping label')
+            }
+          }}
+        >
+          <Download className="mr-1.5 h-3.5 w-3.5" /> Label (PDF)
+        </Button>
+        {(['bkash', 'nagad', 'sslcommerz'] as const).map((gw) => (
+          <Button
+            key={gw}
+            size="sm"
+            variant="secondary"
+            onClick={async () => {
+              try {
+                const res = await post<ApiResponse<Payment>>(`/orders/${order.id}/payment-link`, { provider: gw })
+                toast.success(`${gw.toUpperCase()} link created (${res.data.data.transaction_id})`)
+              } catch {
+                toast.error(`Failed to create ${gw} link`)
+              }
+            }}
+          >
+            <Wallet className="mr-1.5 h-3.5 w-3.5" /> {gw.toUpperCase()} Link
+          </Button>
+        ))}
+      </div>
 
       {/* Order Info Card */}
       <Card>
@@ -205,7 +267,7 @@ export function OrderDetail() {
                     className="text-primary hover:underline"
                     onClick={() => navigate(`/customers/${customer.id}`)}
                   >
-                    {customer.customerName}
+                    {customer.customer_name}
                   </button>
                 ) : (
                   'Loading...'
@@ -219,7 +281,7 @@ export function OrderDetail() {
             {/* Product */}
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Product</p>
-              <p className="font-medium">{order.productName}</p>
+              <p className="font-medium">{order.product_name}</p>
             </div>
 
             {/* Quantity */}
@@ -251,24 +313,24 @@ export function OrderDetail() {
             {/* Agent */}
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Assigned Agent</p>
-              <p className="font-medium">{order.assignedAgent || 'Unassigned'}</p>
+              <p className="font-medium">{order.assigned_agent || 'Unassigned'}</p>
             </div>
 
             {/* Fulfillment */}
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Fulfillment</p>
-              <p className="font-medium">{order.assignedFulfillment || 'Unassigned'}</p>
+              <p className="font-medium">{order.assigned_fulfillment || 'Unassigned'}</p>
             </div>
 
             {/* Dates */}
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Created</p>
-              <p className="font-medium">{formatDateTime(order.createdAt)}</p>
+              <p className="font-medium">{formatDateTime(order.created_at)}</p>
             </div>
 
             <div className="space-y-1">
               <p className="text-sm text-muted-foreground">Last Updated</p>
-              <p className="font-medium">{formatDateTime(order.updatedAt)}</p>
+              <p className="font-medium">{formatDateTime(order.updated_at)}</p>
             </div>
           </div>
 
@@ -323,18 +385,18 @@ export function OrderDetail() {
               {history.map((item) => (
                 <div key={item.id} className="relative flex gap-4">
                   <div className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                    {STATUS_ICONS[item.newStatus] || <ArrowRight className="h-4 w-4" />}
+                    {STATUS_ICONS[item.new_status] || <ArrowRight className="h-4 w-4" />}
                   </div>
                   <div className="flex-1 space-y-1 pt-0.5">
                     <div className="flex items-center gap-2">
                       <Badge variant="outline" className="capitalize">
-                        {item.oldStatus}
+                        {item.old_status}
                       </Badge>
                       <span className="text-muted-foreground">→</span>
-                      <StatusBadge status={item.newStatus} />
+                      <StatusBadge status={item.new_status} />
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      By {item.updatedBy} • {formatDateTime(item.updatedAt)}
+                      By {item.updated_by} • {formatDateTime(item.updated_at)}
                     </p>
                   </div>
                 </div>
@@ -380,7 +442,7 @@ export function OrderDetail() {
             <div className="space-y-2">
               <Label>New Status</Label>
               <Select
-                value={newStatus}
+                value={new_status}
                 onValueChange={(v) => setNewStatus(v as OrderStatus)}
               >
                 <SelectTrigger>
@@ -399,7 +461,7 @@ export function OrderDetail() {
               <span className="text-sm text-muted-foreground">Current:</span>
               <StatusBadge status={order.status} />
               <span className="text-muted-foreground">→</span>
-              <StatusBadge status={newStatus} />
+              <StatusBadge status={new_status} />
             </div>
           </div>
           <DialogFooter>

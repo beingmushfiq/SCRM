@@ -37,8 +37,8 @@ import type { Task, TaskStatus, TaskPriority, User } from '@/types'
 const taskSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().optional(),
-  assignedTo: z.string().min(1, 'Assigned user is required'),
-  dueDate: z.string().min(1, 'Due date is required'),
+  assigned_to: z.string().min(1, 'Assigned user is required'),
+  due_date: z.string().min(1, 'Due date is required'),
   priority: z.enum(['low', 'medium', 'high', 'urgent']),
 })
 
@@ -77,8 +77,8 @@ export function TasksList() {
     defaultValues: {
       title: '',
       description: '',
-      assignedTo: '',
-      dueDate: '',
+      assigned_to: '',
+      due_date: '',
       priority: 'medium',
     },
   })
@@ -103,7 +103,7 @@ export function TasksList() {
 
   const fetchUsers = useCallback(async () => {
     try {
-      const res = await get('/users')
+      const res = await get('/users/assignees')
       setUsers(((res.data as { data?: User[] }).data ?? res.data) as unknown as User[])
     } catch {
       // silent
@@ -120,7 +120,7 @@ export function TasksList() {
 
   const openCreate = () => {
     setEditingTask(null)
-    reset({ title: '', description: '', assignedTo: '', dueDate: '', priority: 'medium' })
+    reset({ title: '', description: '', assigned_to: '', due_date: '', priority: 'medium' })
     setDialogOpen(true)
   }
 
@@ -128,9 +128,9 @@ export function TasksList() {
     setEditingTask(task)
     reset({
       title: task.title,
-      description: task.description,
-      assignedTo: task.assignedTo,
-      dueDate: task.dueDate.split('T')[0],
+      description: task.description ?? '',
+      assigned_to: String(task.assigned_to),
+      due_date: task.due_date ? task.due_date.split('T')[0] : '',
       priority: task.priority,
     })
     setDialogOpen(true)
@@ -178,7 +178,7 @@ export function TasksList() {
   }
 
   const isOverdue = (task: Task) =>
-    task.status !== 'completed' && new Date(task.dueDate) < new Date()
+    task.status !== 'completed' && !!task.due_date && new Date(task.due_date) < new Date()
 
   const columns = [
     {
@@ -191,19 +191,19 @@ export function TasksList() {
       ),
     },
     {
-      key: 'assignedTo',
+      key: 'assigned_to',
       header: 'Assigned To',
       render: (row: Task) => {
-        const user = users.find((u) => u.id === row.assignedTo)
-        return user?.name ?? row.assignedTo
+        const user = users.find((u) => u.id === row.assigned_to)
+        return user?.name ?? row.assigned_to
       },
     },
     {
-      key: 'assignedBy',
+      key: 'assigned_by',
       header: 'Assigned By',
       render: (row: Task) => {
-        const user = users.find((u) => u.id === row.assignedBy)
-        return user?.name ?? row.assignedBy
+        const user = users.find((u) => u.id === row.assigned_by)
+        return user?.name ?? row.assigned_by
       },
     },
     {
@@ -216,11 +216,11 @@ export function TasksList() {
       ),
     },
     {
-      key: 'dueDate',
+      key: 'due_date',
       header: 'Due Date',
       render: (row: Task) => (
         <span className={isOverdue(row) ? 'font-medium text-red-600' : ''}>
-          {formatDate(row.dueDate)}
+          {row.due_date ? formatDate(row.due_date) : '—'}
         </span>
       ),
     },
@@ -333,26 +333,26 @@ export function TasksList() {
               <Textarea id="description" {...register('description')} placeholder="Task description" rows={3} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="assignedTo">Assigned To</Label>
-              <Select value={watch('assignedTo')} onValueChange={(v) => setValue('assignedTo', v)}>
+              <Label htmlFor="assigned_to">Assigned To</Label>
+              <Select value={watch('assigned_to')} onValueChange={(v) => setValue('assigned_to', v)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select user" />
                 </SelectTrigger>
                 <SelectContent>
                   {users.map((user) => (
-                    <SelectItem key={user.id} value={user.id}>
+                    <SelectItem key={user.id} value={String(user.id)}>
                       {user.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {errors.assignedTo && <p className="text-sm text-destructive">{errors.assignedTo.message}</p>}
+              {errors.assigned_to && <p className="text-sm text-destructive">{errors.assigned_to.message}</p>}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="dueDate">Due Date</Label>
-                <Input id="dueDate" type="date" {...register('dueDate')} />
-                {errors.dueDate && <p className="text-sm text-destructive">{errors.dueDate.message}</p>}
+                <Label htmlFor="due_date">Due Date</Label>
+                <Input id="due_date" type="date" {...register('due_date')} />
+                {errors.due_date && <p className="text-sm text-destructive">{errors.due_date.message}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="priority">Priority</Label>

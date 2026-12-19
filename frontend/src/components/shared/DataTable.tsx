@@ -6,8 +6,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/shared/LoadingSpinner";
 import { EmptyState } from "@/components/shared/EmptyState";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-interface Column<_T = any> {
+interface Column {
   key: string;
   header: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,7 +22,7 @@ interface Pagination {
 }
 
 interface DataTableProps<T> {
-  columns: Column<T>[];
+  columns: Column[];
   data: T[];
   loading?: boolean;
   emptyMessage?: string;

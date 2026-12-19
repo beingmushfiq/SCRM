@@ -19,9 +19,9 @@ class NotificationController extends Controller
         return response()->json(['success' => true, 'data' => $notifications]);
     }
 
-    public function markRead(int $id): JsonResponse
+    public function markRead(Request $request, int $id): JsonResponse
     {
-        $notification = $this->notificationService->markRead($id);
+        $notification = $this->notificationService->markRead($id, $request->user()->id);
         return response()->json(['success' => true, 'data' => $notification]);
     }
 

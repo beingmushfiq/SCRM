@@ -21,7 +21,7 @@ class AuthController extends Controller
             $request->validated('password')
         );
 
-        return response()->json($result, $result['success'] ? 200 : 401);
+        return response()->json($result, $result['status'] ?? ($result['success'] ? 200 : 401));
     }
 
     public function logout(Request $request): JsonResponse

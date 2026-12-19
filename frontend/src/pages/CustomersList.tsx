@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, Eye, Pencil, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -25,9 +25,9 @@ import { get, post, put, del } from '@/lib/api'
 import type { Customer, ApiResponse, PaginatedResponse } from '@/types'
 
 const customerSchema = z.object({
-  customerName: z.string().min(1, 'Name is required'),
+  customer_name: z.string().min(1, 'Name is required'),
   phone: z.string().min(1, 'Phone is required'),
-  secondaryPhone: z.string().optional(),
+  secondary_phone: z.string().optional(),
   address: z.string().optional(),
   district: z.string().optional(),
   area: z.string().optional(),
@@ -59,9 +59,9 @@ export function CustomersList() {
   } = useForm<CustomerFormData>({
     resolver: zodResolver(customerSchema),
     defaultValues: {
-      customerName: '',
+      customer_name: '',
       phone: '',
-      secondaryPhone: '',
+      secondary_phone: '',
       address: '',
       district: '',
       area: '',
@@ -72,7 +72,7 @@ export function CustomersList() {
     setLoading(true)
     try {
       const res = await get<ApiResponse<PaginatedResponse<Customer>>>('/customers', {
-        params: { page, perPage: 20, search: searchQuery || undefined },
+        params: { page, per_page: 20, search: searchQuery || undefined },
       })
       setCustomers(res.data.data.data)
       setTotalPages(res.data.data.last_page)
@@ -97,16 +97,16 @@ export function CustomersList() {
 
   const openAddDialog = () => {
     setEditingCustomer(null)
-    reset({ customerName: '', phone: '', secondaryPhone: '', address: '', district: '', area: '' })
+    reset({ customer_name: '', phone: '', secondary_phone: '', address: '', district: '', area: '' })
     setFormOpen(true)
   }
 
   const openEditDialog = (customer: Customer) => {
     setEditingCustomer(customer)
     reset({
-      customerName: customer.customerName,
+      customer_name: customer.customer_name,
       phone: customer.phone,
-      secondaryPhone: customer.secondaryPhone || '',
+      secondary_phone: customer.secondary_phone || '',
       address: customer.address || '',
       district: customer.district || '',
       area: customer.area || '',
@@ -151,21 +151,21 @@ export function CustomersList() {
 
   const columns = [
     {
-      key: 'customerName',
+      key: 'customer_name',
       header: 'Name',
       sortable: true,
       render: (row: Record<string, unknown>) => (
-        <span className="font-medium">{row.customerName as string}</span>
+        <span className="font-medium">{row.customer_name as string}</span>
       ),
     },
     { key: 'phone', header: 'Phone' },
-    { key: 'secondaryPhone', header: 'Secondary Phone' },
+    { key: 'secondary_phone', header: 'Secondary Phone' },
     { key: 'district', header: 'District' },
     { key: 'area', header: 'Area' },
     {
-      key: 'createdAt',
+      key: 'created_at',
       header: 'Created',
-      render: (row: Record<string, unknown>) => formatDate(row.createdAt as string),
+      render: (row: Record<string, unknown>) => formatDate(row.created_at as string),
     },
     {
       key: 'actions',
@@ -255,14 +255,14 @@ export function CustomersList() {
           </DialogHeader>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="customerName">Name *</Label>
+              <Label htmlFor="customer_name">Name *</Label>
               <Input
-                id="customerName"
+                id="customer_name"
                 placeholder="Customer name"
-                {...register('customerName')}
+                {...register('customer_name')}
               />
-              {errors.customerName && (
-                <p className="text-sm text-destructive">{errors.customerName.message}</p>
+              {errors.customer_name && (
+                <p className="text-sm text-destructive">{errors.customer_name.message}</p>
               )}
             </div>
             <div className="space-y-2">
@@ -277,11 +277,11 @@ export function CustomersList() {
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="secondaryPhone">Secondary Phone</Label>
+              <Label htmlFor="secondary_phone">Secondary Phone</Label>
               <Input
-                id="secondaryPhone"
+                id="secondary_phone"
                 placeholder="01XXXXXXXXX"
-                {...register('secondaryPhone')}
+                {...register('secondary_phone')}
               />
             </div>
             <div className="space-y-2">
@@ -327,7 +327,7 @@ export function CustomersList() {
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         title="Delete Customer"
-        description={`Are you sure you want to delete "${deletingCustomer?.customerName}"? This action cannot be undone.`}
+        description={`Are you sure you want to delete "${deletingCustomer?.customer_name}"? This action cannot be undone.`}
         confirmLabel={deleting ? 'Deleting...' : 'Delete'}
         onConfirm={handleDelete}
         variant="destructive"

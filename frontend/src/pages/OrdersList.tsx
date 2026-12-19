@@ -42,7 +42,7 @@ export function OrdersList() {
   // Status update dialog
   const [statusDialogOpen, setStatusDialogOpen] = useState(false)
   const [updatingOrder, setUpdatingOrder] = useState<Order | null>(null)
-  const [newStatus, setNewStatus] = useState<OrderStatus>('new')
+  const [new_status, setNewStatus] = useState<OrderStatus>('new')
   const [updating, setUpdating] = useState(false)
 
   // Delete dialog
@@ -66,13 +66,13 @@ export function OrdersList() {
       setTotalPages(res.data.data.last_page)
 
       // Fetch customer names for orders
-      const customerIds = [...new Set(ordersData.map((o) => o.customerId))]
+      const customerIds = [...new Set(ordersData.map((o) => o.customer_id))]
       const names: Record<string, string> = {}
       await Promise.allSettled(
         customerIds.map(async (cid) => {
           try {
             const custRes = await get<ApiResponse<Customer>>(`/customers/${cid}`)
-            names[cid] = custRes.data.data.customerName
+            names[cid] = custRes.data.data.customer_name
           } catch {
             names[cid] = 'Unknown'
           }
@@ -108,7 +108,7 @@ export function OrdersList() {
     if (!updatingOrder) return
     setUpdating(true)
     try {
-      await post(`/orders/${updatingOrder.id}/status`, { status: newStatus })
+      await post(`/orders/${updatingOrder.id}/status`, { status: new_status })
       toast.success('Order status updated')
       setStatusDialogOpen(false)
       fetchOrders()
@@ -153,13 +153,13 @@ export function OrdersList() {
       ),
     },
     {
-      key: 'customerId',
+      key: 'customer_id',
       header: 'Customer',
       render: (row: Record<string, unknown>) => (
-        <span className="font-medium">{customerNames[row.customerId as string] || 'Loading...'}</span>
+        <span className="font-medium">{customerNames[row.customer_id as string] || 'Loading...'}</span>
       ),
     },
-    { key: 'productName', header: 'Product' },
+    { key: 'product_name', header: 'Product' },
     {
       key: 'quantity',
       header: 'Qty',
@@ -182,11 +182,11 @@ export function OrdersList() {
         <span className="capitalize">{row.source as string}</span>
       ),
     },
-    { key: 'assignedAgent', header: 'Agent' },
+    { key: 'assigned_agent', header: 'Agent' },
     {
-      key: 'createdAt',
+      key: 'created_at',
       header: 'Created',
-      render: (row: Record<string, unknown>) => formatDate(row.createdAt as string),
+      render: (row: Record<string, unknown>) => formatDate(row.created_at as string),
     },
     {
       key: 'actions',
@@ -308,13 +308,13 @@ export function OrdersList() {
           <DialogHeader>
             <DialogTitle>Update Order Status</DialogTitle>
             <DialogDescription>
-              Order #{updatingOrder?.id.slice(0, 8)}...
+              Order #{updatingOrder?.id}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label>Status</Label>
-              <Select value={newStatus} onValueChange={(v) => setNewStatus(v as OrderStatus)}>
+              <Select value={new_status} onValueChange={(v) => setNewStatus(v as OrderStatus)}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -331,14 +331,14 @@ export function OrdersList() {
               <span className="text-sm text-muted-foreground">Current:</span>
               <StatusBadge status={updatingOrder?.status || ''} />
               <span className="text-muted-foreground">→</span>
-              <StatusBadge status={newStatus} />
+              <StatusBadge status={new_status} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setStatusDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleStatusUpdate} disabled={updating || newStatus === updatingOrder?.status}>
+            <Button onClick={handleStatusUpdate} disabled={updating || new_status === updatingOrder?.status}>
               {updating ? 'Updating...' : 'Update Status'}
             </Button>
           </DialogFooter>
@@ -350,7 +350,7 @@ export function OrdersList() {
         open={deleteDialogOpen}
         onOpenChange={setDeleteDialogOpen}
         title="Delete Order"
-        description={`Are you sure you want to delete order #${deletingOrder?.id.slice(0, 8)}...? This action cannot be undone.`}
+        description={`Are you sure you want to delete order #${deletingOrder?.id}? This action cannot be undone.`}
         confirmLabel={deleting ? 'Deleting...' : 'Delete'}
         onConfirm={handleDelete}
         variant="destructive"

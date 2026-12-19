@@ -1,21 +1,41 @@
 // ============================================================
-// User
+// User & Tenant
 // ============================================================
 
 export type UserRole = 'admin' | 'agent' | 'telesales' | 'fulfillment';
 
 export type UserStatus = 'active' | 'inactive' | 'suspended';
 
+export interface Tenant {
+  id: number;
+  name: string;
+  slug: string;
+  plan: string;
+  status: string;
+  currency: string;
+  timezone: string;
+  ai_budget_monthly_usd?: number;
+}
+
 export interface User {
-  id: string;
+  id: number;
+  tenant_id?: number;
   name: string;
   email: string;
-  phone: string;
+  phone?: string | null;
   role: UserRole;
   status: UserStatus;
-  shift: string;
-  createdAt: string;
-  updatedAt: string;
+  shift?: string | null;
+  tenant?: Tenant;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssigneeOption {
+  id: number;
+  name: string;
+  role: UserRole;
+  shift?: string | null;
 }
 
 // ============================================================
@@ -25,14 +45,34 @@ export interface User {
 export type AttendanceStatus = 'present' | 'late' | 'partial' | 'absent';
 
 export interface Attendance {
-  id: string;
-  userId: string;
+  id: number;
+  user_id: number;
+  user?: User;
   date: string;
-  loginTime: string;
-  logoutTime: string;
-  totalHours: number;
-  shift: string;
+  login_time?: string | null;
+  logout_time?: string | null;
+  total_hours?: number | null;
+  shift?: string | null;
   status: AttendanceStatus;
+}
+
+// ============================================================
+// Risk Assessment (COD Fraud & Return Shield)
+// ============================================================
+
+export type RiskLevel = 'low' | 'medium' | 'high' | 'critical';
+
+export interface RiskFactor {
+  code: string;
+  label: string;
+  points: number;
+}
+
+export interface RiskAssessment {
+  score: number;
+  level: RiskLevel;
+  factors: RiskFactor[];
+  recommendation?: string;
 }
 
 // ============================================================
@@ -40,16 +80,33 @@ export interface Attendance {
 // ============================================================
 
 export interface Customer {
-  id: string;
-  customerName: string;
+  id: number;
+  customer_name: string;
   phone: string;
-  secondaryPhone: string;
-  address: string;
-  district: string;
-  area: string;
-  createdBy: string;
-  createdAt: string;
-  updatedAt: string;
+  secondary_phone?: string | null;
+  address?: string | null;
+  district?: string | null;
+  area?: string | null;
+  created_by?: number | null;
+  risk_score?: number;
+  risk_level?: RiskLevel;
+  risk_factors?: RiskFactor[];
+  delivery_success_rate?: number | null;
+  orders?: Order[];
+  creator?: User;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TimelineEvent {
+  id: string;
+  entity_id: number;
+  type: 'order' | 'status_change' | 'return' | 'exchange' | 'call';
+  title: string;
+  description: string;
+  status?: string;
+  risk_level?: RiskLevel;
+  created_at: string;
 }
 
 // ============================================================
@@ -76,54 +133,77 @@ export type OrderSource =
   | 'website'
   | 'phone';
 
+export interface OrderItem {
+  product_name: string;
+  variant?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+}
+
 export interface Order {
-  id: string;
-  customerId: string;
-  productName: string;
+  id: number;
+  customer_id: number;
+  customer?: Customer;
+  product_name: string;
   quantity: number;
   price: number;
-  orderNotes: string;
+  order_notes?: string | null;
   status: OrderStatus;
-  assignedAgent: string;
-  assignedFulfillment: string;
+  assigned_agent?: number | null;
+  assigned_fulfillment?: number | null;
+  agent?: User;
+  fulfillment?: User;
   source: OrderSource;
-  createdAt: string;
-  updatedAt: string;
+  risk_score?: number;
+  risk_level?: RiskLevel;
+  risk_factors?: RiskFactor[];
+  extracted_items?: OrderItem[] | null;
+  histories?: OrderHistory[];
+  return?: ReturnOrder | null;
+  exchange?: Exchange | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface OrderHistory {
-  id: string;
-  orderId: string;
-  oldStatus: OrderStatus;
-  newStatus: OrderStatus;
-  updatedBy: string;
-  updatedAt: string;
+  id: number;
+  order_id: number;
+  old_status: OrderStatus;
+  new_status: OrderStatus;
+  updated_by?: number | null;
+  updater?: User;
+  created_at: string;
+  updated_at: string;
 }
 
 // ============================================================
 // Return & Exchange
 // ============================================================
 
-export interface Return {
-  id: string;
-  orderId: string;
+export interface ReturnOrder {
+  id: number;
+  order_id: number;
+  order?: Order;
   reason: string;
-  createdBy: string;
+  created_by?: number | null;
+  creator?: User;
   status: string;
-  resolution: string;
-  createdAt: string;
-  updatedAt: string;
+  resolution?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Exchange {
-  id: string;
-  orderId: string;
+  id: number;
+  order_id: number;
+  order?: Order;
   reason: string;
-  createdBy: string;
+  created_by?: number | null;
+  creator?: User;
   status: string;
-  resolution: string;
-  createdAt: string;
-  updatedAt: string;
+  resolution?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 // ============================================================
@@ -135,16 +215,18 @@ export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'overdue';
 export type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export interface Task {
-  id: string;
-  assignedTo: string;
-  assignedBy: string;
+  id: number;
+  assigned_to: number;
+  assigned_by?: number | null;
+  assignee?: User;
+  assigner?: User;
   title: string;
-  description: string;
-  dueDate: string;
+  description?: string | null;
+  due_date?: string | null;
   status: TaskStatus;
   priority: TaskPriority;
-  createdAt: string;
-  updatedAt: string;
+  created_at: string;
+  updated_at: string;
 }
 
 // ============================================================
@@ -161,14 +243,20 @@ export type LeadStatus =
   | 'follow_up';
 
 export interface Lead {
-  id: string;
+  id: number;
   name: string;
   phone: string;
-  product: string;
+  product?: string | null;
   status: LeadStatus;
-  assignedTo: string;
-  createdAt: string;
-  updatedAt: string;
+  assigned_to?: number | null;
+  assignee?: User;
+  score?: number;
+  temperature?: 'cold' | 'warm' | 'hot';
+  score_factors?: { code: string; label: string; points: number }[] | null;
+  scored_at?: string | null;
+  call_logs?: CallLog[];
+  created_at: string;
+  updated_at: string;
 }
 
 export type CallStatus =
@@ -180,14 +268,22 @@ export type CallStatus =
   | 'confirmed';
 
 export interface CallLog {
-  id: string;
-  leadId: string;
-  telesalesId: string;
-  callDate: string;
-  callDuration: number;
-  callStatus: CallStatus;
-  remarks: string;
-  createdAt: string;
+  id: number;
+  lead_id: number;
+  lead?: Lead;
+  telesales_id: number;
+  telesales?: User;
+  call_date: string;
+  call_duration: number;
+  call_status: CallStatus;
+  remarks?: string | null;
+  transcript?: string | null;
+  ai_summary?: string | null;
+  sentiment?: 'positive' | 'neutral' | 'negative' | null;
+  objections?: string[] | null;
+  next_best_action?: string | null;
+  analyzed_at?: string | null;
+  created_at: string;
 }
 
 // ============================================================
@@ -197,12 +293,12 @@ export interface CallLog {
 export type NotificationStatus = 'unread' | 'read';
 
 export interface Notification {
-  id: string;
-  userId: string;
+  id: number;
+  user_id: number;
   title: string;
   message: string;
   status: NotificationStatus;
-  createdAt: string;
+  created_at: string;
 }
 
 // ============================================================
@@ -210,55 +306,87 @@ export interface Notification {
 // ============================================================
 
 export interface AuditLog {
-  id: string;
-  userId: string;
+  id: number;
+  user_id?: number | null;
+  user?: User;
   action: string;
-  modelType: string;
-  modelId: string;
-  oldValues: Record<string, unknown>;
-  newValues: Record<string, unknown>;
-  ipAddress: string;
-  userAgent: string;
-  createdAt: string;
+  model_type?: string | null;
+  model_id?: number | null;
+  old_values?: Record<string, unknown> | null;
+  new_values?: Record<string, unknown> | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  created_at: string;
 }
 
 // ============================================================
-// Setting
+// Setting & AI Settings
 // ============================================================
 
 export interface Setting {
-  id: string;
+  id: number;
   key: string;
-  value: string;
+  value: string | null;
   group: string;
-  updatedAt: string;
+  updated_at?: string;
+}
+
+export interface AiProviderConfig {
+  id: number;
+  provider: 'gemini' | 'openai' | 'anthropic' | 'ollama';
+  model: string;
+  base_url?: string | null;
+  is_default: boolean;
+  is_active: boolean;
+  priority: number;
+  has_api_key: boolean;
+  updated_at?: string;
+}
+
+export interface AiUsageLog {
+  id: number;
+  feature: string;
+  provider: string;
+  model: string;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd: number;
+  latency_ms: number;
+  status: string;
+  error_message?: string | null;
+  created_at: string;
 }
 
 // ============================================================
-// Extracted Order (AI / OCR extraction result)
+// Extracted Order (Hybrid Regex + LLM Gateway)
 // ============================================================
 
 export interface ExtractedOrder {
-  name: string;
-  phone: string;
-  address: string;
-  product: string;
+  customer_name: string | null;
+  phone: string | null;
+  address: string | null;
+  area?: string | null;
+  district?: string | null;
+  product_name: string | null;
   quantity: number;
-  confidence: number;
-  source: string;
-}
-
-// ============================================================
-// Dashboard Metrics
-// ============================================================
-
-export interface DashboardMetrics {
-  totalCustomers: number;
-  totalOrders: number;
-  todaySales: number;
-  todayCalls: number;
-  pendingOrders: number;
-  attendancePercentage: number;
+  price: number | null;
+  items: OrderItem[];
+  order_notes?: string | null;
+  payment_method_hint?: string | null;
+  source: OrderSource;
+  extraction_method: string;
+  confidence_by_field: Record<string, number>;
+  overall_confidence: number;
+  existing_customer?: {
+    id: number;
+    customer_name: string;
+    phone: string;
+    address?: string | null;
+    district?: string | null;
+    risk_score?: number;
+    risk_level?: RiskLevel;
+  } | null;
+  risk_assessment: RiskAssessment;
 }
 
 // ============================================================
@@ -268,8 +396,8 @@ export interface DashboardMetrics {
 export interface PaginatedResponse<T> {
   data: T[];
   total: number;
-  page: number;
-  perPage: number;
+  current_page: number;
+  per_page: number;
   last_page: number;
 }
 
@@ -277,4 +405,163 @@ export interface ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
+}
+
+// ============================================================
+// Phase 3: Inventory, Inbox, Shipments, Payments, Integrations
+// ============================================================
+
+export interface ProductVariant {
+  id: number;
+  product_id: number;
+  sku: string;
+  name: string;
+  price: number;
+  cogs: number;
+  stock_qty: number;
+  reserved_qty: number;
+  available_qty: number;
+  low_stock_threshold: number;
+  is_low_stock: boolean;
+  is_active: boolean;
+}
+
+export interface Product {
+  id: number;
+  name: string;
+  slug: string;
+  category?: string | null;
+  description?: string | null;
+  is_active: boolean;
+  variants: ProductVariant[];
+  created_at: string;
+}
+
+export interface StockMovement {
+  id: number;
+  product_variant_id: number;
+  order_id?: number | null;
+  type: string;
+  quantity: number;
+  balance_after: number;
+  note?: string | null;
+  created_at: string;
+}
+
+export interface ConversationMessage {
+  id: number;
+  conversation_id: number;
+  direction: 'inbound' | 'outbound';
+  body: string;
+  media_url?: string | null;
+  ai_generated: boolean;
+  created_at: string;
+}
+
+export interface Conversation {
+  id: number;
+  customer_id?: number | null;
+  customer?: Customer | null;
+  channel: 'messenger' | 'whatsapp' | 'instagram' | 'webchat';
+  external_thread_id: string;
+  contact_name?: string | null;
+  contact_handle?: string | null;
+  status: 'open' | 'pending' | 'resolved';
+  unread_count: number;
+  last_message_preview?: string | null;
+  last_message_at?: string | null;
+  messages?: ConversationMessage[];
+}
+
+export interface Shipment {
+  id: number;
+  order_id: number;
+  provider: 'steadfast' | 'pathao' | 'redx';
+  consignment_id?: string | null;
+  tracking_code?: string | null;
+  status: string;
+  cod_amount: number;
+  delivery_charge: number;
+  is_sandbox: boolean;
+  synced_at?: string | null;
+}
+
+export interface Payment {
+  id: number;
+  order_id: number;
+  order?: Order;
+  provider: string;
+  type: string;
+  amount: number;
+  status: string;
+  transaction_id?: string | null;
+  payment_url?: string | null;
+  is_sandbox: boolean;
+  paid_at?: string | null;
+  reconciled_at?: string | null;
+  created_at: string;
+}
+
+export interface IntegrationItem {
+  category: 'courier' | 'channel' | 'payment';
+  provider: string;
+  is_active: boolean;
+  sandbox: boolean;
+  has_credentials: boolean;
+  has_webhook_secret: boolean;
+  webhook_url: string;
+  last_synced_at?: string | null;
+}
+
+// ============================================================
+// Phase 4: Workflows & Autonomous AI Agents
+// ============================================================
+
+export interface WorkflowCondition {
+  field: string;
+  operator: string;
+  value: string;
+}
+
+export interface WorkflowAction {
+  type: string;
+  config: Record<string, unknown>;
+}
+
+export interface Workflow {
+  id: number;
+  name: string;
+  description?: string | null;
+  trigger_event: string;
+  conditions: WorkflowCondition[];
+  actions: WorkflowAction[];
+  is_active: boolean;
+  run_count: number;
+  last_run_at?: string | null;
+  created_at: string;
+}
+
+export interface WorkflowRun {
+  id: number;
+  workflow_id: number;
+  trigger_event: string;
+  is_dry_run: boolean;
+  status: string;
+  actions_log: { type: string; status: string; detail?: string; error?: string }[];
+  created_at: string;
+}
+
+export interface AiAgentSession {
+  id: number;
+  order_id: number;
+  order?: Order;
+  agent_type: string;
+  status: 'pending' | 'awaiting_reply' | 'confirmed' | 'cancelled' | 'escalated';
+  confidence?: number | null;
+  confidence_threshold: number;
+  attempts: number;
+  last_message?: string | null;
+  parsed_intent?: { intent?: string; confidence?: number; method?: string } | null;
+  escalation_reason?: string | null;
+  created_at: string;
 }

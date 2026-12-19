@@ -43,4 +43,10 @@ class TaskController extends Controller
         $task = $this->taskService->update($id, $request->validated());
         return response()->json(['success' => true, 'data' => $task]);
     }
+
+    public function destroy(int $id): JsonResponse
+    {
+        \App\Models\Task::findOrFail($id)->delete();
+        return response()->json(['success' => true, 'message' => 'Task deleted successfully']);
+    }
 }

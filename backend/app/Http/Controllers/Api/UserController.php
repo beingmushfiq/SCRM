@@ -11,9 +11,20 @@ use Illuminate\Support\Facades\Hash;
 
 class UserController extends Controller
 {
+    public function assignees(): JsonResponse
+    {
+        $users = User::forCurrentTenant()
+            ->where('status', 'active')
+            ->select(['id', 'name', 'role', 'shift'])
+            ->orderBy('name')
+            ->get();
+
+        return response()->json(['success' => true, 'data' => $users]);
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $query = User::query();
+        $query = User::forCurrentTenant();
 
         if (!empty($request->role)) {
             $query->where('role', $request->role);
@@ -39,6 +50,7 @@ class UserController extends Controller
     public function store(StoreUserRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $data['tenant_id'] = $request->user()->tenant_id;
         $data['password'] = Hash::make($data['password']);
         $user = User::create($data);
         return response()->json(['success' => true, 'data' => $user], 201);
@@ -46,7 +58,7 @@ class UserController extends Controller
 
     public function show(int $id): JsonResponse
     {
-        $user = User::with(['attendance' => function ($q) {
+        $user = User::forCurrentTenant()->with(['attendance' => function ($q) {
             $q->latest('date')->take(30);
         }])->findOrFail($id);
         return response()->json(['success' => true, 'data' => $user]);
@@ -54,7 +66,7 @@ class UserController extends Controller
 
     public function update(StoreUserRequest $request, int $id): JsonResponse
     {
-        $user = User::findOrFail($id);
+        $user = User::forCurrentTenant()->findOrFail($id);
         $data = $request->validated();
 
         if (!empty($data['password'])) {
@@ -69,7 +81,7 @@ class UserController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        $user = User::findOrFail($id);
+        $user = User::forCurrentTenant()->findOrFail($id);
         $user->delete();
         return response()->json(['success' => true, 'message' => 'User deleted successfully']);
     }

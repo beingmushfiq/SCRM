@@ -9,6 +9,16 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuditMiddleware
 {
+    private const REDACTED_FIELDS = [
+        'password',
+        'password_confirmation',
+        'api_key',
+        'credentials',
+        'webhook_secret',
+        'token',
+        'secret',
+    ];
+
     public function __construct(
         private AuditService $auditService
     ) {}
@@ -17,14 +27,31 @@ class AuditMiddleware
     {
         $response = $next($request);
 
-        if ($request->user() && in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'])) {
+        if (
+            $request->user()
+            && in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'], true)
+            && ! str_starts_with($request->path(), 'api/auth/')
+            && ! str_starts_with($request->path(), 'api/notifications/')
+            && $request->path() !== 'api/orders/extract'
+            && $response->isSuccessful()
+        ) {
+            $routeId = $request->route('id')
+                ?? $request->route('orderId')
+                ?? $request->route('customer')
+                ?? $request->route('order')
+                ?? $request->route('lead')
+                ?? $request->route('task')
+                ?? $request->route('user');
+
+            $modelId = is_numeric($routeId) ? (int) $routeId : null;
+
             $this->auditService->log(
                 userId: $request->user()->id,
                 action: $this->getAction($request),
                 modelType: $this->getModelType($request),
-                modelId: $request->route('id'),
+                modelId: $modelId,
                 oldValues: null,
-                newValues: $request->except(['password', 'password_confirmation']),
+                newValues: $request->except(self::REDACTED_FIELDS),
                 request: $request
             );
         }
@@ -35,20 +62,19 @@ class AuditMiddleware
     private function getAction(Request $request): string
     {
         return match ($request->method()) {
-            'POST' => 'create',
-            'PUT', 'PATCH' => 'update',
-            'DELETE' => 'delete',
+            'POST' => 'api_create',
+            'PUT', 'PATCH' => 'api_update',
+            'DELETE' => 'api_delete',
             default => 'unknown',
         };
     }
 
     private function getModelType(Request $request): ?string
     {
-        $path = $request->path();
-        $segments = explode('/', $path);
-
-        // Remove 'api' prefix if present
-        $segments = array_values(array_filter($segments, fn($s) => $s !== 'api'));
+        $segments = array_values(array_filter(
+            explode('/', $request->path()),
+            fn ($s) => $s !== 'api'
+        ));
 
         return $segments[0] ?? null;
     }

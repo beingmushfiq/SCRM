@@ -13,10 +13,14 @@ class StoreLeadRequest extends FormRequest
 
     public function rules(): array
     {
+        $isUpdate = in_array($this->method(), ['PUT', 'PATCH'], true);
+        $req = $isUpdate ? 'sometimes' : 'required';
+
         return [
-            'name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
+            'name' => "{$req}|string|max:255",
+            'phone' => "{$req}|string|max:20",
             'product' => 'nullable|string|max:255',
+            'status' => 'sometimes|string|in:new,contacted,interested,confirmed,converted,rejected,follow_up',
             'assigned_to' => 'nullable|exists:users,id',
         ];
     }

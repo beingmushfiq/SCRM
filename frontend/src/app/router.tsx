@@ -27,6 +27,16 @@ import {
   AuditLog,
   SystemSettings,
 } from '@/pages'
+import { ReportDetail } from '@/pages/ReportDetail'
+import { Inbox } from '@/pages/Inbox'
+import { ProductsList } from '@/pages/ProductsList'
+import { PaymentsList } from '@/pages/PaymentsList'
+import { IntegrationsHub } from '@/pages/IntegrationsHub'
+import { WorkflowsList } from '@/pages/WorkflowsList'
+import { AiAgentsList } from '@/pages/AiAgentsList'
+import { ProfitDashboard } from '@/pages/ProfitDashboard'
+import { DeveloperPortal } from '@/pages/DeveloperPortal'
+import { BillingPage } from '@/pages/BillingPage'
 
 export function Router() {
   return (
@@ -181,6 +191,38 @@ export function Router() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="reports/sales"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <ReportDetail type="sales" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="reports/employees"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <ReportDetail type="employees" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="reports/orders"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <ReportDetail type="orders" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="reports/telesales"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <ReportDetail type="telesales" />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="notifications" element={<NotificationsList />} />
 
@@ -197,6 +239,78 @@ export function Router() {
             element={
               <ProtectedRoute requiredRoles={['admin']}>
                 <AuditLog />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="inbox"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent', 'telesales']}>
+                <Inbox />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="inventory"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent', 'fulfillment']}>
+                <ProductsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="payments"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent']}>
+                <PaymentsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="ai-agents"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent']}>
+                <AiAgentsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="workflows"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <WorkflowsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="profit"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <ProfitDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="settings/developer"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <DeveloperPortal />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="settings/billing"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <BillingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="settings/integrations"
+            element={
+              <ProtectedRoute requiredRoles={['admin']}>
+                <IntegrationsHub />
               </ProtectedRoute>
             }
           />

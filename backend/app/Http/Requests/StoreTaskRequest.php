@@ -13,11 +13,15 @@ class StoreTaskRequest extends FormRequest
 
     public function rules(): array
     {
+        $isUpdate = in_array($this->method(), ['PUT', 'PATCH'], true);
+        $req = $isUpdate ? 'sometimes' : 'required';
+
         return [
-            'assigned_to' => 'required|exists:users,id',
-            'title' => 'required|string|max:255',
+            'assigned_to' => "{$req}|exists:users,id",
+            'title' => "{$req}|string|max:255",
             'description' => 'nullable|string',
             'due_date' => 'nullable|date',
+            'status' => 'sometimes|string|in:pending,in_progress,completed,overdue',
             'priority' => 'nullable|string|in:low,medium,high,urgent',
         ];
     }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Attendance;
+use App\Models\Setting;
 use Carbon\Carbon;
 
 class AttendanceService
@@ -11,27 +12,27 @@ class AttendanceService
     {
         $query = Attendance::with('user');
 
-        if (!empty($filters['user_id'])) {
+        if (! empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
         }
 
-        if (!empty($filters['date'])) {
+        if (! empty($filters['date'])) {
             $query->whereDate('date', $filters['date']);
         }
 
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $query->whereDate('date', '>=', $filters['date_from']);
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $query->whereDate('date', '<=', $filters['date_to']);
         }
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
-        $perPage = $filters['per_page'] ?? 15;
+        $perPage = (int) ($filters['per_page'] ?? 15);
 
         return $query->latest('date')->paginate($perPage);
     }
@@ -51,12 +52,12 @@ class AttendanceService
             'today' => $today,
             'month_summary' => [
                 'total_days' => $monthAttendance->count(),
-                'present' => $monthAttendance->where('status', 'present')->count(),
-                'late' => $monthAttendance->where('status', 'late')->count(),
-                'partial' => $monthAttendance->where('status', 'partial')->count(),
-                'absent' => $monthAttendance->where('status', 'absent')->count(),
+                'present' => $monthAttendance->filter(fn ($a) => ($a->status?->value ?? $a->status) === 'present')->count(),
+                'late' => $monthAttendance->filter(fn ($a) => ($a->status?->value ?? $a->status) === 'late')->count(),
+                'partial' => $monthAttendance->filter(fn ($a) => ($a->status?->value ?? $a->status) === 'partial')->count(),
+                'absent' => $monthAttendance->filter(fn ($a) => ($a->status?->value ?? $a->status) === 'absent')->count(),
             ],
-            'history' => $monthAttendance->sortByDesc('date'),
+            'history' => $monthAttendance->sortByDesc('date')->values()->all(),
         ];
     }
 
@@ -65,23 +66,22 @@ class AttendanceService
         $today = today();
         $now = Carbon::now();
 
+        $shiftStartStr = (string) Setting::getValue('shift_start_time', '09:00');
+        $lateThreshold = (int) Setting::getValue('late_threshold_minutes', 15);
+        $defaultShift = (string) Setting::getValue('default_shift', 'general');
+
+        [$hour, $minute] = array_pad(explode(':', $shiftStartStr), 2, 0);
+        $shiftStart = $today->copy()->setTime((int) $hour, (int) $minute);
+        $isLate = $now->gt($shiftStart->copy()->addMinutes($lateThreshold));
+
         $attendance = Attendance::firstOrCreate(
-            ['user_id' => $userId, 'date' => $today],
+            ['user_id' => $userId, 'date' => $today->toDateString()],
             [
                 'login_time' => $now,
-                'status' => 'present',
-                'shift' => 'general',
+                'status' => $isLate ? 'late' : 'present',
+                'shift' => $defaultShift,
             ]
         );
-
-        // Determine if late (assuming 9 AM start)
-        if ($now->hour >= 9 && $now->minute > 0 && $attendance->status === 'present') {
-            $attendance->update(['status' => 'late']);
-        }
-
-        if ($now->hour >= 9 && $attendance->login_time->diffInMinutes($now) < 1) {
-            // Just created
-        }
 
         return $attendance->fresh();
     }
@@ -92,19 +92,25 @@ class AttendanceService
             ->whereDate('date', today())
             ->first();
 
-        if (!$attendance) {
+        if (! $attendance) {
             return null;
         }
 
-        $attendance->update(['logout_time' => Carbon::now()]);
+        $now = Carbon::now();
+        $minHours = (float) Setting::getValue('min_working_hours', 6);
+        $currentStatus = $attendance->status?->value ?? $attendance->status;
 
-        // Check if partial day
-        if ($attendance->login_time && $attendance->logout_time) {
-            $hours = $attendance->login_time->diffInMinutes($attendance->logout_time) / 60;
-            if ($hours < 6) {
-                $attendance->update(['status' => 'partial']);
+        $update = ['logout_time' => $now];
+
+        if ($attendance->login_time) {
+            $hours = $attendance->login_time->diffInMinutes($now) / 60;
+            // Preserve 'late' status instead of silently overwriting it with 'partial'
+            if ($hours < $minHours && $currentStatus !== 'late') {
+                $update['status'] = 'partial';
             }
         }
+
+        $attendance->update($update);
 
         return $attendance->fresh();
     }

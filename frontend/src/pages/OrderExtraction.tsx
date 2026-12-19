@@ -7,6 +7,8 @@ import {
   CheckCircle2,
   Edit3,
   ScanLine,
+  ShieldAlert,
+  ShieldCheck,
   User,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -18,14 +20,16 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
-import { post, get } from '@/lib/api'
-import type { ExtractedOrder, Customer, ApiResponse } from '@/types'
+import { post } from '@/lib/api'
+import { formatCurrency } from '@/lib/utils'
+import type { ExtractedOrder, Customer, ApiResponse, Order } from '@/types'
 
 const EXAMPLE_TEXT = `Name: Rahim Uddin
 Phone: 01712345678
-Address: 123 Main St, Gulshan, Dhaka
-Product: Premium Widget x2
-Quantity: 2`
+Address: House 12, Road 5, Gulshan, Dhaka
+Product: Herbal Oil x2
+Quantity: 2
+Price: 1200`
 
 export function OrderExtraction() {
   const navigate = useNavigate()
@@ -35,8 +39,6 @@ export function OrderExtraction() {
   const [editing, setEditing] = useState(false)
   const [editedData, setEditedData] = useState<ExtractedOrder | null>(null)
   const [creating, setCreating] = useState(false)
-  const [duplicateWarning, setDuplicateWarning] = useState(false)
-  const [existingCustomer, setExistingCustomer] = useState<Customer | null>(null)
 
   const handleExtract = async () => {
     if (!rawText.trim()) {
@@ -52,31 +54,7 @@ export function OrderExtraction() {
       setExtracted(data)
       setEditedData({ ...data })
       setEditing(false)
-      setDuplicateWarning(false)
-      setExistingCustomer(null)
-
-      // Check for duplicate customer by phone
-      if (data.phone) {
-        try {
-          const custRes = await get<ApiResponse<{ data: Customer[] }>>('/customers', {
-            params: { search: data.phone, perPage: 5 },
-          })
-          const customers = Array.isArray(custRes.data.data)
-            ? custRes.data.data
-            : custRes.data.data.data || []
-          const match = customers.find(
-            (c) => c.phone === data.phone || c.customerName.toLowerCase() === data.name.toLowerCase()
-          )
-          if (match) {
-            setDuplicateWarning(true)
-            setExistingCustomer(match)
-          }
-        } catch {
-          // Silently fail - duplicate check is optional
-        }
-      }
-
-      toast.success('Order details extracted successfully')
+      toast.success(`Order details extracted (${data.extraction_method})`)
     } catch {
       toast.error('Failed to extract order details')
     } finally {
@@ -87,36 +65,61 @@ export function OrderExtraction() {
   const handleCreateOrder = async () => {
     const data = editedData || extracted
     if (!data) return
+    if (!data.phone || !data.product_name) {
+      toast.error('Phone and product name are required before creating an order.')
+      return
+    }
+
     setCreating(true)
     try {
-      const orderData = {
-        customerName: data.name,
-        phone: data.phone,
-        address: data.address,
-        productName: data.product,
-        quantity: data.quantity,
-        source: 'manual' as const,
+      let customerId = data.existing_customer?.id
+
+      if (!customerId) {
+        const custRes = await post<ApiResponse<Customer>>('/customers', {
+          customer_name: data.customer_name || 'Walk-in Customer',
+          phone: data.phone,
+          address: data.address || null,
+          district: data.district || null,
+          area: data.area || null,
+        })
+        customerId = custRes.data.data.id
       }
-      const res = await post<ApiResponse<{ id: string }>>('/orders', orderData)
+
+      const orderRes = await post<ApiResponse<Order>>('/orders', {
+        customer_id: customerId,
+        product_name: data.product_name,
+        quantity: data.quantity || 1,
+        price: data.price ?? 0,
+        order_notes: data.order_notes || null,
+        source: data.source || 'manual',
+      })
+
       toast.success('Order created successfully')
-      navigate(`/orders/${res.data.data.id}`)
+      navigate(`/orders/${orderRes.data.data.id}`)
     } catch {
-      toast.error('Failed to create order')
+      toast.error('Failed to create order. Please verify extracted fields.')
     } finally {
       setCreating(false)
     }
   }
 
   const getConfidenceColor = (score: number) => {
-    if (score >= 0.8) return 'text-green-600 bg-green-50 border-green-200'
-    if (score >= 0.5) return 'text-yellow-600 bg-yellow-50 border-yellow-200'
-    return 'text-red-600 bg-red-50 border-red-200'
+    if (score >= 0.8) return 'text-green-700 bg-green-50 border-green-200'
+    if (score >= 0.5) return 'text-yellow-700 bg-yellow-50 border-yellow-200'
+    return 'text-red-700 bg-red-50 border-red-200'
   }
 
-  const getConfidenceLabel = (score: number) => {
-    if (score >= 0.8) return 'High'
-    if (score >= 0.5) return 'Medium'
-    return 'Low'
+  const getRiskBadge = (level: string) => {
+    switch (level) {
+      case 'critical':
+        return 'bg-red-100 text-red-800 border-red-300'
+      case 'high':
+        return 'bg-orange-100 text-orange-800 border-orange-300'
+      case 'medium':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-300'
+      default:
+        return 'bg-emerald-100 text-emerald-800 border-emerald-300'
+    }
   }
 
   const displayData = editing ? editedData : extracted
@@ -124,8 +127,8 @@ export function OrderExtraction() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Order Extraction"
-        description="Extract order details from text using AI"
+        title="AI Order Extraction"
+        description="Hybrid regex + LLM extraction for Bengali, Banglish, and English messages with COD fraud risk scoring"
         breadcrumbs={[
           { label: 'Orders', href: '/orders' },
           { label: 'Extract' },
@@ -138,7 +141,7 @@ export function OrderExtraction() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ScanLine className="h-5 w-5" />
-              Paste Order Text
+              Paste Customer Message
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -148,23 +151,31 @@ export function OrderExtraction() {
               onChange={(e) => setRawText(e.target.value)}
               className="min-h-[300px] font-mono text-sm"
             />
-            <Button
-              onClick={handleExtract}
-              disabled={extracting || !rawText.trim()}
-              className="w-full"
-            >
-              {extracting ? (
-                <>
-                  <LoadingSpinner size="sm" />
-                  <span className="ml-2">Extracting...</span>
-                </>
-              ) : (
-                <>
-                  <Bot className="mr-2 h-4 w-4" />
-                  Extract Order
-                </>
-              )}
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setRawText(EXAMPLE_TEXT)}
+              >
+                Use Sample
+              </Button>
+              <Button
+                onClick={handleExtract}
+                disabled={extracting || !rawText.trim()}
+                className="flex-1"
+              >
+                {extracting ? (
+                  <>
+                    <LoadingSpinner size="sm" />
+                    <span className="ml-2">Extracting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Bot className="mr-2 h-4 w-4" />
+                    Extract &amp; Score Risk
+                  </>
+                )}
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -177,81 +188,129 @@ export function OrderExtraction() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {!extracted ? (
+            {!extracted || !displayData ? (
               <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
                 <ScanLine className="mb-4 h-12 w-12 opacity-30" />
-                <p>Paste text on the left and click Extract to preview results.</p>
+                <p>Paste a message on the left and click Extract to preview results.</p>
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Confidence & Source */}
-                <div className="flex items-center gap-3">
-                  <Badge
-                    variant="outline"
-                    className={getConfidenceColor(extracted.confidence)}
-                  >
-                    {getConfidenceLabel(extracted.confidence)} Confidence (
-                    {Math.round(extracted.confidence * 100)}%)
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className={getConfidenceColor(extracted.overall_confidence)}>
+                    Confidence {Math.round(extracted.overall_confidence * 100)}%
                   </Badge>
                   <Badge variant="secondary" className="capitalize">
                     Source: {extracted.source}
                   </Badge>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {extracted.extraction_method}
+                  </Badge>
                   {editing && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setEditing(false)}
-                    >
-                      Cancel Edit
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                      Done Editing
                     </Button>
                   )}
                 </div>
 
+                {/* Risk Shield Panel */}
+                {extracted.risk_assessment && (
+                  <div className={`rounded-md border p-3 ${getRiskBadge(extracted.risk_assessment.level)}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-sm font-semibold">
+                        {extracted.risk_assessment.level === 'low' ? (
+                          <ShieldCheck className="h-4 w-4" />
+                        ) : (
+                          <ShieldAlert className="h-4 w-4" />
+                        )}
+                        COD Risk Score: {extracted.risk_assessment.score}/100 (
+                        {extracted.risk_assessment.level.toUpperCase()})
+                      </span>
+                    </div>
+                    {extracted.risk_assessment.factors.length > 0 && (
+                      <ul className="mt-1.5 list-disc pl-5 text-xs">
+                        {extracted.risk_assessment.factors.map((f) => (
+                          <li key={f.code}>{f.label} (+{f.points})</li>
+                        ))}
+                      </ul>
+                    )}
+                    {extracted.risk_assessment.recommendation && (
+                      <p className="mt-1.5 text-xs opacity-90">
+                        {extracted.risk_assessment.recommendation}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <Separator />
 
-                {/* Extracted Fields */}
-                <div className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground flex items-center gap-1">
-                      <User className="h-3 w-3" /> Name
+                    <Label className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <User className="h-3 w-3" /> Customer Name
+                      {extracted.confidence_by_field.customer_name !== undefined && (
+                        <span className="ml-auto font-mono text-[10px]">
+                          {Math.round(extracted.confidence_by_field.customer_name * 100)}%
+                        </span>
+                      )}
                     </Label>
                     {editing ? (
                       <Input
-                        value={displayData?.name || ''}
+                        value={displayData.customer_name || ''}
                         onChange={(e) =>
-                          editedData && setEditedData({ ...editedData, name: e.target.value })
+                          editedData && setEditedData({ ...editedData, customer_name: e.target.value })
                         }
                       />
                     ) : (
-                      <p className="font-medium">{extracted.name}</p>
+                      <p className="font-medium">{displayData.customer_name || '—'}</p>
                     )}
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Phone</Label>
+                    <Label className="flex items-center text-xs text-muted-foreground">
+                      Phone
+                      {extracted.confidence_by_field.phone !== undefined && (
+                        <span className="ml-auto font-mono text-[10px]">
+                          {Math.round(extracted.confidence_by_field.phone * 100)}%
+                        </span>
+                      )}
+                    </Label>
                     {editing ? (
                       <Input
-                        value={displayData?.phone || ''}
+                        value={displayData.phone || ''}
                         onChange={(e) =>
                           editedData && setEditedData({ ...editedData, phone: e.target.value })
                         }
                       />
                     ) : (
-                      <p className="font-medium">{extracted.phone}</p>
+                      <p className="font-medium">{displayData.phone || '—'}</p>
                     )}
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="space-y-1 sm:col-span-2">
                     <Label className="text-xs text-muted-foreground">Address</Label>
                     {editing ? (
                       <Input
-                        value={displayData?.address || ''}
+                        value={displayData.address || ''}
                         onChange={(e) =>
                           editedData && setEditedData({ ...editedData, address: e.target.value })
                         }
                       />
                     ) : (
-                      <p className="font-medium">{extracted.address}</p>
+                      <p className="font-medium">{displayData.address || '—'}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">District</Label>
+                    {editing ? (
+                      <Input
+                        value={displayData.district || ''}
+                        onChange={(e) =>
+                          editedData && setEditedData({ ...editedData, district: e.target.value })
+                        }
+                      />
+                    ) : (
+                      <p className="font-medium">{displayData.district || '—'}</p>
                     )}
                   </div>
 
@@ -259,13 +318,13 @@ export function OrderExtraction() {
                     <Label className="text-xs text-muted-foreground">Product</Label>
                     {editing ? (
                       <Input
-                        value={displayData?.product || ''}
+                        value={displayData.product_name || ''}
                         onChange={(e) =>
-                          editedData && setEditedData({ ...editedData, product: e.target.value })
+                          editedData && setEditedData({ ...editedData, product_name: e.target.value })
                         }
                       />
                     ) : (
-                      <p className="font-medium">{extracted.product}</p>
+                      <p className="font-medium">{displayData.product_name || '—'}</p>
                     )}
                   </div>
 
@@ -274,60 +333,72 @@ export function OrderExtraction() {
                     {editing ? (
                       <Input
                         type="number"
-                        value={displayData?.quantity || 1}
+                        value={displayData.quantity}
                         onChange={(e) =>
                           editedData &&
                           setEditedData({
                             ...editedData,
-                            quantity: parseInt(e.target.value) || 1,
+                            quantity: parseInt(e.target.value, 10) || 1,
                           })
                         }
                       />
                     ) : (
-                      <p className="font-medium">{extracted.quantity}</p>
+                      <p className="font-medium">{displayData.quantity}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Total Price (BDT)</Label>
+                    {editing ? (
+                      <Input
+                        type="number"
+                        value={displayData.price ?? ''}
+                        onChange={(e) =>
+                          editedData &&
+                          setEditedData({
+                            ...editedData,
+                            price: e.target.value ? Number(e.target.value) : null,
+                          })
+                        }
+                      />
+                    ) : (
+                      <p className="font-medium">
+                        {displayData.price !== null ? formatCurrency(displayData.price) : '—'}
+                      </p>
                     )}
                   </div>
                 </div>
 
-                {/* Edit Button */}
                 {!editing && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setEditing(true)}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
                     <Edit3 className="mr-2 h-4 w-4" />
                     Edit Details
                   </Button>
                 )}
 
-                <Separator />
-
-                {/* Duplicate Warning */}
-                {duplicateWarning && existingCustomer && (
+                {extracted.existing_customer && (
                   <div className="flex items-start gap-3 rounded-md border border-yellow-200 bg-yellow-50 p-3">
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-yellow-600" />
                     <div className="space-y-1">
                       <p className="text-sm font-medium text-yellow-800">
-                        Duplicate Customer Detected
+                        Existing Customer Matched
                       </p>
                       <p className="text-xs text-yellow-700">
-                        A customer with the same phone number already exists:{' '}
-                        <strong>{existingCustomer.customerName}</strong> ({existingCustomer.phone})
+                        Order will link to <strong>{extracted.existing_customer.customer_name}</strong> (
+                        {extracted.existing_customer.phone}).
                       </p>
                       <Button
                         variant="link"
                         size="sm"
-                        className="h-auto p-0 text-xs text-yellow-700"
-                        onClick={() => navigate(`/customers/${existingCustomer.id}`)}
+                        className="h-auto p-0 text-xs text-yellow-800"
+                        onClick={() => navigate(`/customers/${extracted.existing_customer?.id}`)}
                       >
-                        View existing customer →
+                        View customer profile →
                       </Button>
                     </div>
                   </div>
                 )}
 
-                {/* Create Order Button */}
                 <Button
                   onClick={handleCreateOrder}
                   disabled={creating}

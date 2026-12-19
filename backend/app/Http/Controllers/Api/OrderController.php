@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreOrderRequest;
+use App\Http\Requests\UpdateOrderRequest;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class OrderController extends Controller
 {
@@ -18,7 +21,7 @@ class OrderController extends Controller
     {
         $filters = $request->only([
             'status', 'source', 'assigned_agent', 'assigned_fulfillment',
-            'customer_id', 'date_from', 'date_to', 'search', 'per_page',
+            'customer_id', 'risk_level', 'date_from', 'date_to', 'search', 'per_page',
         ]);
         $orders = $this->orderService->index($filters);
         return response()->json(['success' => true, 'data' => $orders]);
@@ -26,7 +29,9 @@ class OrderController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
-        $order = $this->orderService->store($request->validated());
+        $data = $request->validated();
+        $data['assigned_agent'] = $data['assigned_agent'] ?? $request->user()->id;
+        $order = $this->orderService->store($data);
         return response()->json(['success' => true, 'data' => $order], 201);
     }
 
@@ -36,18 +41,26 @@ class OrderController extends Controller
         return response()->json(['success' => true, 'data' => $order]);
     }
 
-    public function update(StoreOrderRequest $request, int $id): JsonResponse
+    public function update(UpdateOrderRequest $request, int $id): JsonResponse
     {
         $order = $this->orderService->update($id, $request->validated());
         return response()->json(['success' => true, 'data' => $order]);
     }
 
+    public function destroy(int $id): JsonResponse
+    {
+        $this->orderService->destroy($id);
+        return response()->json(['success' => true, 'message' => 'Order deleted successfully']);
+    }
+
     public function updateStatus(Request $request, int $id): JsonResponse
     {
-        $request->validate(['status' => 'required|string']);
+        $validated = $request->validate([
+            'status' => ['required', Rule::enum(OrderStatus::class)],
+        ]);
         $order = $this->orderService->updateStatus(
             $id,
-            $request->status,
+            $validated['status'],
             $request->user()->id
         );
         return response()->json(['success' => true, 'data' => $order]);
@@ -55,8 +68,11 @@ class OrderController extends Controller
 
     public function extract(Request $request): JsonResponse
     {
-        $request->validate(['text' => 'required|string']);
-        $data = $this->orderService->extract($request->text);
+        $validated = $request->validate([
+            'text' => 'required|string',
+            'source' => 'nullable|string|in:manual,facebook,whatsapp,messenger,website,phone',
+        ]);
+        $data = $this->orderService->extract($validated['text'], $validated['source'] ?? null);
         return response()->json(['success' => true, 'data' => $data]);
     }
 }

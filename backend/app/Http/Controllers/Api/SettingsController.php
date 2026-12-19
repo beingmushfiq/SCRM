@@ -24,18 +24,19 @@ class SettingsController extends Controller
 
     public function update(Request $request): JsonResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'settings' => 'required|array',
             'settings.*.key' => 'required|string',
             'settings.*.value' => 'nullable|string',
             'settings.*.group' => 'nullable|string',
         ]);
 
-        foreach ($request->settings as $setting) {
-            Setting::setValue(
-                $setting['key'],
-                $setting['value'],
-                $setting['group'] ?? 'general'
+        $tenantId = $request->user()->tenant_id;
+
+        foreach ($validated['settings'] as $setting) {
+            Setting::updateOrCreate(
+                ['tenant_id' => $tenantId, 'key' => $setting['key']],
+                ['value' => $setting['value'], 'group' => $setting['group'] ?? 'general']
             );
         }
 

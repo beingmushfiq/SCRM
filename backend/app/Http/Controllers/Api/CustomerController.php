@@ -49,7 +49,7 @@ class CustomerController extends Controller
 
     public function checkDuplicate(Request $request): JsonResponse
     {
-        $duplicate = $this->customerService->checkDuplicate($request->only(['phone', 'id']));
+        $duplicate = $this->customerService->checkDuplicate($request->only(['phone', 'customer_name', 'address', 'id']));
         return response()->json([
             'success' => true,
             'duplicate' => $duplicate !== null,

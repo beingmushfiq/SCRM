@@ -65,7 +65,7 @@ export function NotificationsList() {
     fetchNotifications()
   }, [fetchNotifications])
 
-  const markAsRead = async (id: string) => {
+  const markAsRead = async (id: number) => {
     try {
       await put(`/notifications/${id}/read`)
       setNotifications((prev) =>
@@ -151,7 +151,7 @@ export function NotificationsList() {
                         {notification.title}
                       </h3>
                       <span className="shrink-0 text-xs text-muted-foreground">
-                        {getTimeAgo(notification.createdAt)}
+                        {getTimeAgo(notification.created_at)}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground line-clamp-2">

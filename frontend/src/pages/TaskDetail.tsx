@@ -58,13 +58,13 @@ export function TaskDetail() {
     fetchData()
   }, [fetchData])
 
-  const updateStatus = async (newStatus: TaskStatus) => {
+  const updateStatus = async (new_status: TaskStatus) => {
     if (!task) return
     setUpdating(true)
     try {
-      await put(`/tasks/${task.id}`, { status: newStatus })
-      setTask({ ...task, status: newStatus })
-      toast.success(`Task status updated to ${newStatus.replace('_', ' ')}`)
+      await put(`/tasks/${task.id}`, { status: new_status })
+      setTask({ ...task, status: new_status })
+      toast.success(`Task status updated to ${new_status.replace('_', ' ')}`)
     } catch {
       toast.error('Failed to update task status')
     } finally {
@@ -72,9 +72,10 @@ export function TaskDetail() {
     }
   }
 
-  const getUserName = (userId: string) => {
-    const user = users.find((u) => u.id === userId)
-    return user?.name ?? userId
+  const getUserName = (user_id: number | string | null | undefined) => {
+    if (user_id === null || user_id === undefined) return '-'
+    const user = users.find((u) => String(u.id) === String(user_id))
+    return user?.name ?? String(user_id)
   }
 
   if (loading) {
@@ -104,7 +105,7 @@ export function TaskDetail() {
     )
   }
 
-  const isOverdue = task.status !== 'completed' && new Date(task.dueDate) < new Date()
+  const isOverdue = task.status !== 'completed' && !!task.due_date && new Date(task.due_date) < new Date()
 
   return (
     <div className="space-y-6">
@@ -185,18 +186,18 @@ export function TaskDetail() {
                 <div className="flex items-center gap-2 text-sm">
                   <User className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Assigned To:</span>
-                  <span className="font-medium">{getUserName(task.assignedTo)}</span>
+                  <span className="font-medium">{getUserName(task.assigned_to)}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <User className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Assigned By:</span>
-                  <span className="font-medium">{getUserName(task.assignedBy)}</span>
+                  <span className="font-medium">{getUserName(task.assigned_by)}</span>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Due Date:</span>
                   <span className={`font-medium ${isOverdue ? 'text-red-600' : ''}`}>
-                    {formatDate(task.dueDate)}
+                    {task.due_date ? formatDate(task.due_date) : '—'}
                     {isOverdue && (
                       <AlertTriangle className="ml-1 inline h-3 w-3 text-red-600" />
                     )}
@@ -210,12 +211,12 @@ export function TaskDetail() {
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Created:</span>
-                  <span>{formatDateTime(task.createdAt)}</span>
+                  <span>{formatDateTime(task.created_at)}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span className="text-muted-foreground">Updated:</span>
-                  <span>{formatDateTime(task.updatedAt)}</span>
+                  <span>{formatDateTime(task.updated_at)}</span>
                 </div>
               </div>
             </CardContent>

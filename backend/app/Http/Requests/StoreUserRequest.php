@@ -13,13 +13,16 @@ class StoreUserRequest extends FormRequest
 
     public function rules(): array
     {
-        $userId = $this->route('id');
+        $userId = $this->route('user') ?? $this->route('id');
+        $isUpdate = in_array($this->method(), ['PUT', 'PATCH'], true);
+        $req = $isUpdate ? 'sometimes' : 'required';
 
         return [
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . $userId,
-            'password' => $userId ? 'nullable|string|min:6' : 'required|string|min:6',
-            'role' => 'required|string|in:admin,agent,telesales,fulfillment',
+            'name' => "{$req}|string|max:255",
+            'email' => "{$req}|email|unique:users,email," . ($userId ?: 'NULL'),
+            'password' => $isUpdate ? 'nullable|string|min:6' : 'required|string|min:6',
+            'role' => "{$req}|string|in:admin,agent,telesales,fulfillment",
+            'status' => 'sometimes|string|in:active,inactive,suspended',
             'phone' => 'nullable|string|max:20',
             'shift' => 'nullable|string|max:50',
         ];

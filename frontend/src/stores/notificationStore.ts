@@ -6,7 +6,7 @@ interface NotificationState {
   unreadCount: number
   setNotifications: (notifications: Notification[]) => void
   addNotification: (notification: Notification) => void
-  markAsRead: (id: string) => void
+  markAsRead: (id: number) => void
   markAllAsRead: () => void
   clearNotifications: () => void
 }
@@ -27,7 +27,7 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     }))
   },
 
-  markAsRead: (id: string) => {
+  markAsRead: (id: number) => {
     set((state) => {
       const notification = state.notifications.find((n) => n.id === id)
       const wasUnread = notification?.status === 'unread'

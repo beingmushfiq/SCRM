@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Events\NotificationCreated;
 use App\Models\Notification;
 
 class NotificationService
@@ -13,10 +14,14 @@ class NotificationService
             ->paginate(20);
     }
 
-    public function markRead(int $id): Notification
+    public function markRead(int $id, int $userId): Notification
     {
-        $notification = Notification::findOrFail($id);
+        $notification = Notification::where('id', $id)
+            ->where('user_id', $userId)
+            ->firstOrFail();
+
         $notification->update(['status' => 'read']);
+
         return $notification->fresh();
     }
 
@@ -31,6 +36,15 @@ class NotificationService
 
     public function create(array $data): Notification
     {
-        return Notification::create($data);
+        $data['status'] = $data['status'] ?? 'unread';
+        $notification = Notification::create($data);
+
+        try {
+            event(new NotificationCreated($notification));
+        } catch (\Throwable) {
+            // Never break domain writes if broadcast server isn't running
+        }
+
+        return $notification;
     }
 }

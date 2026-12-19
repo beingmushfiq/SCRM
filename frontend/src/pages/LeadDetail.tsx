@@ -1,25 +1,20 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import {
-  Phone,
-  Calendar,
-  ArrowLeft,
-  Clock,
-  CheckCircle,
-  XCircle,
-  PhoneOff,
-  PhoneIncoming,
-  Loader2,
-} from 'lucide-react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { ArrowLeft, Phone, Calendar, Clock, Bot, Sparkles } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -27,275 +22,131 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataTable } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { get, post, put } from '@/lib/api'
-import type {
-  Lead,
-  CallLog,
-  CallStatus,
-  LeadStatus,
-  ApiResponse,
-} from '@/types'
+import type { ApiResponse, CallLog, CallStatus, Lead, LeadStatus } from '@/types'
 
-const logCallSchema = z.object({
-  callDuration: z.string().min(1, 'Duration is required'),
-  callStatus: z.string().min(1, 'Call status is required'),
-  remarks: z.string().optional(),
-})
-
-type LogCallFormData = z.infer<typeof logCallSchema>
-
-const followUpSchema = z.object({
-  followUpDate: z.string().min(1, 'Follow-up date is required'),
-  notes: z.string().optional(),
-})
-
-type FollowUpFormData = z.infer<typeof followUpSchema>
-
-const CALL_STATUS_OPTIONS: { value: CallStatus; label: string; icon: React.ReactNode }[] = [
-  { value: 'success', label: 'Success', icon: <CheckCircle className="h-4 w-4 text-green-600" /> },
-  { value: 'confirmed', label: 'Confirmed', icon: <CheckCircle className="h-4 w-4 text-emerald-600" /> },
-  { value: 'rejected', label: 'Rejected', icon: <XCircle className="h-4 w-4 text-red-600" /> },
-  { value: 'no_response', label: 'No Response', icon: <PhoneOff className="h-4 w-4 text-yellow-600" /> },
-  { value: 'busy', label: 'Busy', icon: <PhoneIncoming className="h-4 w-4 text-orange-600" /> },
-  { value: 'follow_up', label: 'Follow Up', icon: <Clock className="h-4 w-4 text-blue-600" /> },
-]
-
-const PLACEHOLDER_LEAD: Lead = {
-  id: '1',
-  name: 'Rahim Uddin',
-  phone: '01712345678',
-  product: 'Premium Package',
-  status: 'contacted',
-  assignedTo: 'user-1',
-  createdAt: '2026-06-18T10:00:00Z',
-  updatedAt: '2026-06-18T10:00:00Z',
-}
-
-const PLACEHOLDER_CALLS: CallLog[] = [
-  {
-    id: 'c1',
-    leadId: '1',
-    telesalesId: 'user-1',
-    callDate: '2026-06-18T14:30:00Z',
-    callDuration: 180,
-    callStatus: 'success',
-    remarks: 'Customer interested in premium features. Will follow up tomorrow.',
-    createdAt: '2026-06-18T14:30:00Z',
-  },
-  {
-    id: 'c2',
-    leadId: '1',
-    telesalesId: 'user-1',
-    callDate: '2026-06-17T10:15:00Z',
-    callDuration: 45,
-    callStatus: 'no_response',
-    remarks: 'Customer did not pick up.',
-    createdAt: '2026-06-17T10:15:00Z',
-  },
-  {
-    id: 'c3',
-    leadId: '1',
-    telesalesId: 'user-1',
-    callDate: '2026-06-16T16:00:00Z',
-    callDuration: 300,
-    callStatus: 'confirmed',
-    remarks: 'Customer confirmed order for 2 units.',
-    createdAt: '2026-06-16T16:00:00Z',
-  },
-]
-
-const STATUS_FLOW: LeadStatus[] = ['new', 'contacted', 'interested', 'confirmed', 'converted']
+const LEAD_STATUS_OPTIONS: LeadStatus[] = ['new', 'contacted', 'interested', 'confirmed', 'converted', 'rejected', 'follow_up']
+const CALL_STATUS_OPTIONS: CallStatus[] = ['success', 'confirmed', 'follow_up', 'no_response', 'busy', 'rejected']
 
 export function LeadDetail() {
   const { id } = useParams<{ id: string }>()
-  const [lead, setLead] = useState<Lead>(PLACEHOLDER_LEAD)
-  const [callLogs, setCallLogs] = useState<CallLog[]>(PLACEHOLDER_CALLS)
+  const navigate = useNavigate()
+  const [lead, setLead] = useState<Lead | null>(null)
+  const [callLogs, setCallLogs] = useState<CallLog[]>([])
   const [loading, setLoading] = useState(true)
-  const [logCallDialogOpen, setLogCallDialogOpen] = useState(false)
-  const [followUpDialogOpen, setFollowUpDialogOpen] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
+  const [callOpen, setCallOpen] = useState(false)
+  const [followUpOpen, setFollowUpOpen] = useState(false)
+  const [callDuration, setCallDuration] = useState('60')
+  const [callStatus, setCallStatus] = useState<CallStatus>('success')
+  const [remarks, setRemarks] = useState('')
+  const [followUpDate, setFollowUpDate] = useState('')
+  const [followUpNotes, setFollowUpNotes] = useState('')
+  const [analyzingLog, setAnalyzingLog] = useState<CallLog | null>(null)
+  const [transcriptInput, setTranscriptInput] = useState('')
+  const [analyzing, setAnalyzing] = useState(false)
 
-  const logCallForm = useForm<LogCallFormData>({
-    resolver: zodResolver(logCallSchema),
-    defaultValues: {
-      callDuration: '',
-      callStatus: '',
-      remarks: '',
-    },
-  })
-
-  const followUpForm = useForm<FollowUpFormData>({
-    resolver: zodResolver(followUpSchema),
-    defaultValues: {
-      followUpDate: '',
-      notes: '',
-    },
-  })
-
-  const fetchLead = useCallback(async () => {
+  const fetchAll = useCallback(async () => {
     if (!id) return
     setLoading(true)
     try {
-      const res = await get<ApiResponse<Lead>>(`/leads/${id}`)
-      setLead(res.data.data)
+      const [leadRes, callsRes] = await Promise.all([
+        get<ApiResponse<Lead>>(`/leads/${id}`),
+        get<ApiResponse<CallLog[]>>(`/leads/${id}/call-logs`),
+      ])
+      setLead(leadRes.data.data)
+      setCallLogs(callsRes.data.data || [])
     } catch {
-      // Use placeholder
+      toast.error('Failed to load lead details')
     } finally {
       setLoading(false)
     }
   }, [id])
 
-  const fetchCallLogs = useCallback(async () => {
+  useEffect(() => {
     if (!id) return
-    try {
-      const res = await get<ApiResponse<CallLog[]>>(`/leads/${id}/calls`)
-      setCallLogs(res.data.data)
-    } catch {
-      // Use placeholder
+    let active = true
+    Promise.all([
+      get<ApiResponse<Lead>>(`/leads/${id}`),
+      get<ApiResponse<CallLog[]>>(`/leads/${id}/call-logs`),
+    ])
+      .then(([leadRes, callsRes]) => {
+        if (active) {
+          setLead(leadRes.data.data)
+          setCallLogs(callsRes.data.data || [])
+        }
+      })
+      .catch(() => {
+        if (active) toast.error('Failed to load lead details')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
   }, [id])
 
-  useEffect(() => {
-    fetchLead()
-    fetchCallLogs()
-  }, [fetchLead, fetchCallLogs])
-
-  const handleLogCall = async (data: LogCallFormData) => {
-    setSubmitting(true)
+  const handleLogCall = async () => {
+    if (!id) return
     try {
-      const durationParts = data.callDuration.split(':')
-      const durationSeconds =
-        durationParts.length === 2
-          ? parseInt(durationParts[0]) * 60 + parseInt(durationParts[1])
-          : parseInt(data.callDuration) || 0
-
-      const payload = {
-        callDuration: durationSeconds,
-        callStatus: data.callStatus,
-        remarks: data.remarks || '',
-      }
-
-      await post(`/leads/${id}/calls`, payload)
-
-      const newCall: CallLog = {
-        id: `c-${Date.now()}`,
-        leadId: id || '',
-        telesalesId: 'user-1',
-        callDate: new Date().toISOString(),
-        callDuration: durationSeconds,
-        callStatus: data.callStatus as CallStatus,
-        remarks: data.remarks || '',
-        createdAt: new Date().toISOString(),
-      }
-      setCallLogs((prev) => [newCall, ...prev])
-      toast.success('Call logged successfully')
-      setLogCallDialogOpen(false)
-      logCallForm.reset()
+      await post(`/leads/${id}/log-call`, {
+        call_date: new Date().toISOString(),
+        call_duration: Number(callDuration) || 0,
+        call_status: callStatus,
+        remarks,
+      })
+      toast.success('Call logged')
+      setCallOpen(false)
+      setRemarks('')
+      void fetchAll()
     } catch {
       toast.error('Failed to log call')
-    } finally {
-      setSubmitting(false)
     }
   }
 
-  const handleStatusUpdate = async (newStatus: LeadStatus) => {
-    try {
-      await put(`/leads/${id}`, { status: newStatus })
-      setLead((prev) => ({ ...prev, status: newStatus, updatedAt: new Date().toISOString() }))
-      toast.success(`Lead status updated to ${newStatus}`)
-    } catch {
-      toast.error('Failed to update status')
+  const handleFollowUp = async () => {
+    if (!id || !followUpDate) {
+      toast.error('Please pick a follow-up date')
+      return
     }
-  }
-
-  const handleScheduleFollowUp = async (data: FollowUpFormData) => {
     try {
       await post(`/leads/${id}/follow-up`, {
-        followUpDate: data.followUpDate,
-        notes: data.notes,
+        due_date: followUpDate,
+        notes: followUpNotes,
       })
-      toast.success('Follow-up scheduled successfully')
-      setFollowUpDialogOpen(false)
-      followUpForm.reset()
+      toast.success('Follow-up task scheduled')
+      setFollowUpOpen(false)
+      setFollowUpDate('')
+      setFollowUpNotes('')
+      void fetchAll()
     } catch {
       toast.error('Failed to schedule follow-up')
     }
   }
 
-  const formatDuration = (seconds: number) => {
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
-    return `${mins}:${String(secs).padStart(2, '0')}`
+  const handleStatusChange = async (status: LeadStatus) => {
+    if (!id) return
+    try {
+      await put(`/leads/${id}`, { status })
+      setLead((prev) => (prev ? { ...prev, status } : prev))
+      toast.success(`Lead status updated to ${status}`)
+    } catch {
+      toast.error('Failed to update lead status')
+    }
   }
-
-  const getCallStatusIcon = (status: CallStatus) => {
-    const option = CALL_STATUS_OPTIONS.find((o) => o.value === status)
-    return option?.icon || <Phone className="h-4 w-4" />
-  }
-
-  const currentStatusIndex = STATUS_FLOW.indexOf(lead.status)
-
-  const callColumns = [
-    {
-      key: 'callDate',
-      header: 'Date',
-      render: (row: Record<string, unknown>) => {
-        const call = row as unknown as CallLog
-        return new Date(call.callDate).toLocaleString()
-      },
-    },
-    {
-      key: 'callDuration',
-      header: 'Duration',
-      render: (row: Record<string, unknown>) => {
-        const call = row as unknown as CallLog
-        return formatDuration(call.callDuration)
-      },
-    },
-    {
-      key: 'callStatus',
-      header: 'Status',
-      render: (row: Record<string, unknown>) => {
-        const call = row as unknown as CallLog
-        return (
-          <div className="flex items-center gap-2">
-            {getCallStatusIcon(call.callStatus)}
-            <span className="capitalize">{call.callStatus.replace('_', ' ')}</span>
-          </div>
-        )
-      },
-    },
-    {
-      key: 'remarks',
-      header: 'Remarks',
-      render: (row: Record<string, unknown>) => {
-        const call = row as unknown as CallLog
-        return (
-          <p className="max-w-[300px] truncate text-sm text-muted-foreground">
-            {call.remarks || '-'}
-          </p>
-        )
-      },
-    },
-  ]
 
   if (loading) {
+    return <div className="flex justify-center py-20"><LoadingSpinner size="lg" /></div>
+  }
+
+  if (!lead) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <LoadingSpinner size="lg" />
+      <div className="space-y-4">
+        <Button variant="ghost" onClick={() => navigate('/leads')}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
+        <Card><CardContent className="py-12 text-center text-muted-foreground">Lead not found.</CardContent></Card>
       </div>
     )
   }
@@ -304,219 +155,175 @@ export function LeadDetail() {
     <div className="space-y-6">
       <PageHeader
         title={lead.name}
-        breadcrumbs={[
-          { label: 'Leads', href: '/leads' },
-          { label: lead.name },
-        ]}
-        action={{
-          label: 'Back to Leads',
-          onClick: () => (window.location.href = '/leads'),
-          icon: <ArrowLeft className="mr-2 h-4 w-4" />,
-        }}
+        description={`${lead.phone} · ${lead.product || 'No product specified'}`}
+        breadcrumbs={[{ label: 'Leads', href: '/leads' }, { label: `#${lead.id}` }]}
       />
 
-      {/* Lead Info Card */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Lead Information</CardTitle>
-            <StatusBadge status={lead.status} />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Name</p>
-              <p className="text-sm">{lead.name}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Phone</p>
-              <p className="text-sm">{lead.phone}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Product</p>
-              <p className="text-sm">{lead.product}</p>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Created</p>
-              <p className="text-sm">{new Date(lead.createdAt).toLocaleDateString()}</p>
-            </div>
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={lead.temperature === 'hot' ? 'destructive' : lead.temperature === 'warm' ? 'default' : 'secondary'}>
+          Score: {lead.score ?? 0}/100 ({(lead.temperature ?? 'cold').toUpperCase()})
+        </Badge>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={async () => {
+            const res = await post<ApiResponse<Lead>>(`/leads/${lead.id}/score`)
+            setLead(res.data.data)
+            toast.success(`Lead scored: ${res.data.data.score}/100`)
+          }}
+        >
+          <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Rescore
+        </Button>
+        <Button onClick={() => setCallOpen(true)}><Phone className="mr-2 h-4 w-4" /> Log Call</Button>
+        <Button variant="outline" onClick={() => setFollowUpOpen(true)}><Calendar className="mr-2 h-4 w-4" /> Schedule Follow-up</Button>
+        <Select value={lead.status} onValueChange={(v) => void handleStatusChange(v as LeadStatus)}>
+          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {LEAD_STATUS_OPTIONS.map((s) => (
+              <SelectItem key={s} value={s} className="capitalize">{s.replace('_', ' ')}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-          {/* Status Progress Bar */}
-          <div className="mt-6">
-            <p className="mb-2 text-sm font-medium text-muted-foreground">Status Progress</p>
-            <div className="flex items-center gap-1">
-              {STATUS_FLOW.map((status, index) => (
-                <div key={status} className="flex items-center">
-                  <button
-                    onClick={() => handleStatusUpdate(status)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                      index <= currentStatusIndex
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
+      <Card>
+        <CardHeader><CardTitle>Call History ({callLogs.length})</CardTitle></CardHeader>
+        <CardContent>
+          {callLogs.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">No calls logged yet.</p>
+          ) : (
+            <div className="divide-y">
+              {callLogs.map((log) => (
+                <div key={log.id} className="flex items-start justify-between py-3 text-sm">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={log.call_status} />
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <Clock className="h-3 w-3" /> {log.call_duration}s
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground">{log.remarks || 'No remarks'}</p>
+                    {log.ai_summary && (
+                      <div className="mt-2 space-y-1 rounded-md border bg-muted/40 p-2 text-xs">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="outline" className="capitalize">Sentiment: {log.sentiment}</Badge>
+                          <span className="font-medium">AI Coaching Summary</span>
+                        </div>
+                        <p>{log.ai_summary}</p>
+                        {log.objections && log.objections.length > 0 && (
+                          <p className="text-amber-700">Objections: {log.objections.join(', ')}</p>
+                        )}
+                        {log.next_best_action && (
+                          <p className="font-medium text-emerald-700">Next action: {log.next_best_action}</p>
+                        )}
+                      </div>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(log.call_date).toLocaleString()} {log.telesales ? `· ${log.telesales.name}` : ''}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setAnalyzingLog(log)
+                      setTranscriptInput(log.transcript || log.remarks || '')
+                    }}
                   >
-                    {status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ')}
-                  </button>
-                  {index < STATUS_FLOW.length - 1 && (
-                    <div
-                      className={`mx-1 h-px w-4 ${
-                        index < currentStatusIndex ? 'bg-primary' : 'bg-muted'
-                      }`}
-                    />
-                  )}
+                    <Bot className="mr-1 h-3.5 w-3.5" /> AI Analyze
+                  </Button>
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Button onClick={() => setLogCallDialogOpen(true)}>
-              <Phone className="mr-2 h-4 w-4" />
-              Log Call
-            </Button>
-            <Button variant="outline" onClick={() => setFollowUpDialogOpen(true)}>
-              <Calendar className="mr-2 h-4 w-4" />
-              Schedule Follow-up
-            </Button>
-          </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* Call Logs Section */}
-      <Tabs defaultValue="calls">
-        <TabsList>
-          <TabsTrigger value="calls">
-            Call Logs ({callLogs.length})
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="calls">
-          <Card className="p-0 overflow-hidden">
-            <DataTable
-              columns={callColumns}
-              data={callLogs as unknown as Record<string, unknown>[]}
-              emptyMessage="No call logs yet. Click 'Log Call' to add one."
-            />
-          </Card>
-        </TabsContent>
-      </Tabs>
-
-      {/* Log Call Dialog */}
-      <Dialog open={logCallDialogOpen} onOpenChange={setLogCallDialogOpen}>
+      <Dialog open={callOpen} onOpenChange={setCallOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Log Call</DialogTitle>
-            <DialogDescription>
-              Record the details of your call with {lead.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={logCallForm.handleSubmit(handleLogCall)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="callDuration">Duration (MM:SS)</Label>
-              <Input
-                id="callDuration"
-                placeholder="e.g., 3:45"
-                {...logCallForm.register('callDuration')}
-              />
-              {logCallForm.formState.errors.callDuration && (
-                <p className="text-sm text-destructive">
-                  {logCallForm.formState.errors.callDuration.message}
-                </p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="callStatus">Call Status</Label>
-              <Select
-                value={logCallForm.watch('callStatus')}
-                onValueChange={(value) => logCallForm.setValue('callStatus', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select call outcome" />
-                </SelectTrigger>
+          <DialogHeader><DialogTitle>Log Call</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Call Status</Label>
+              <Select value={callStatus} onValueChange={(v) => setCallStatus(v as CallStatus)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {CALL_STATUS_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      <div className="flex items-center gap-2">
-                        {opt.icon}
-                        {opt.label}
-                      </div>
-                    </SelectItem>
+                  {CALL_STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>{s.replace('_', ' ')}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              {logCallForm.formState.errors.callStatus && (
-                <p className="text-sm text-destructive">
-                  {logCallForm.formState.errors.callStatus.message}
-                </p>
-              )}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="remarks">Remarks</Label>
-              <Textarea
-                id="remarks"
-                placeholder="Notes about the call..."
-                rows={3}
-                {...logCallForm.register('remarks')}
-              />
+            <div className="space-y-1">
+              <Label>Duration (seconds)</Label>
+              <Input type="number" value={callDuration} onChange={(e) => setCallDuration(e.target.value)} />
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setLogCallDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Log Call
-              </Button>
-            </DialogFooter>
-          </form>
+            <div className="space-y-1">
+              <Label>Remarks</Label>
+              <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Customer response notes..." />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCallOpen(false)}>Cancel</Button>
+            <Button onClick={() => void handleLogCall()}>Save Call</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Follow-up Scheduling Dialog */}
-      <Dialog open={followUpDialogOpen} onOpenChange={setFollowUpDialogOpen}>
+      <Dialog open={followUpOpen} onOpenChange={setFollowUpOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Schedule Follow-up</DialogTitle>
-            <DialogDescription>
-              Set a follow-up reminder for {lead.name}.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={followUpForm.handleSubmit(handleScheduleFollowUp)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="followUpDate">Follow-up Date & Time</Label>
-              <Input
-                id="followUpDate"
-                type="datetime-local"
-                {...followUpForm.register('followUpDate')}
-              />
-              {followUpForm.formState.errors.followUpDate && (
-                <p className="text-sm text-destructive">
-                  {followUpForm.formState.errors.followUpDate.message}
-                </p>
-              )}
+          <DialogHeader><DialogTitle>Schedule Follow-up Task</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label>Due Date</Label>
+              <Input type="date" value={followUpDate} onChange={(e) => setFollowUpDate(e.target.value)} />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="followUpNotes">Notes</Label>
-              <Textarea
-                id="followUpNotes"
-                placeholder="What needs to be discussed..."
-                rows={3}
-                {...followUpForm.register('notes')}
-              />
+            <div className="space-y-1">
+              <Label>Notes</Label>
+              <Textarea value={followUpNotes} onChange={(e) => setFollowUpNotes(e.target.value)} placeholder="What to discuss..." />
             </div>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setFollowUpDialogOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit">Schedule</Button>
-            </DialogFooter>
-          </form>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFollowUpOpen(false)}>Cancel</Button>
+            <Button onClick={() => void handleFollowUp()}>Schedule</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!analyzingLog} onOpenChange={(o) => !o && setAnalyzingLog(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>AI Call Copilot Analysis</DialogTitle></DialogHeader>
+          <div className="space-y-2">
+            <Label>Call Transcript or Detailed Notes</Label>
+            <Textarea
+              rows={6}
+              value={transcriptInput}
+              onChange={(e) => setTranscriptInput(e.target.value)}
+              placeholder="Paste English, Bengali, or Banglish call transcript here..."
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAnalyzingLog(null)}>Cancel</Button>
+            <Button
+              disabled={analyzing}
+              onClick={async () => {
+                if (!analyzingLog) return
+                setAnalyzing(true)
+                try {
+                  await post(`/call-logs/${analyzingLog.id}/analyze`, { transcript: transcriptInput })
+                  toast.success('AI call analysis complete & lead rescored')
+                  setAnalyzingLog(null)
+                  void fetchAll()
+                } catch {
+                  toast.error('Failed to analyze call')
+                } finally {
+                  setAnalyzing(false)
+                }
+              }}
+            >
+              {analyzing ? 'Analyzing...' : 'Analyze with AI'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
