@@ -21,6 +21,7 @@ class ConversationMessage extends Model
         'media_url',
         'external_message_id',
         'ai_generated',
+        'is_internal',
         'meta',
         'created_at',
     ];
@@ -29,6 +30,7 @@ class ConversationMessage extends Model
     {
         return [
             'ai_generated' => 'boolean',
+            'is_internal' => 'boolean',
             'meta' => 'array',
             'created_at' => 'datetime',
         ];

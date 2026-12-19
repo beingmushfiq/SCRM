@@ -194,6 +194,18 @@ export const SIDEBAR_NAV_ITEMS: SidebarNavItem[] = [
     roles: [ROLES.admin],
   },
   {
+    title: 'Comment-to-DM',
+    icon: 'MessageCircle',
+    path: '/comments',
+    roles: [ROLES.admin, ROLES.agent, ROLES.telesales],
+  },
+  {
+    title: 'Knowledge Base',
+    icon: 'BookOpen',
+    path: '/knowledge-base',
+    roles: [ROLES.admin, ROLES.agent, ROLES.telesales],
+  },
+  {
     title: 'Profit OS',
     icon: 'TrendingUp',
     path: '/profit',

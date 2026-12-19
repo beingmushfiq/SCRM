@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Shipment;
 use App\Models\Tenant;
+use App\Services\CommentAutomationService;
 use App\Services\InboxService;
 use App\Services\Integrations\IntegrationManager;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,7 @@ class WebhookController extends Controller
     public function __construct(
         private IntegrationManager $integrationManager,
         private InboxService $inboxService,
+        private CommentAutomationService $commentAutomationService,
     ) {}
 
     public function verify(Request $request, string $tenantSlug, string $category, string $provider): Response
@@ -50,6 +52,38 @@ class WebhookController extends Controller
                 return response()->json(['success' => false, 'message' => 'Invalid signature'], 401);
             }
 
+            // Route FB/IG post & Live comments to CommentAutomationService (no keyword gate)
+            $commentsHandled = 0;
+            foreach ($request->input('entry', []) as $entry) {
+                foreach ($entry['changes'] ?? [] as $change) {
+                    $field = $change['field'] ?? '';
+                    $val = $change['value'] ?? [];
+                    if ($field === 'feed' && ($val['item'] ?? '') === 'comment' && ! empty($val['message'])) {
+                        $saved = $this->commentAutomationService->handleComment($tenant, 'facebook', [
+                            'external_comment_id' => (string) ($val['comment_id'] ?? ''),
+                            'external_post_id' => $val['post_id'] ?? null,
+                            'author_id' => (string) ($val['from']['id'] ?? ''),
+                            'author_name' => $val['from']['name'] ?? 'Facebook User',
+                            'body' => (string) $val['message'],
+                        ]);
+                        if ($saved) {
+                            $commentsHandled++;
+                        }
+                    } elseif ($field === 'comments' && ! empty($val['text'])) {
+                        $saved = $this->commentAutomationService->handleComment($tenant, 'instagram', [
+                            'external_comment_id' => (string) ($val['id'] ?? ''),
+                            'external_post_id' => $val['media']['id'] ?? null,
+                            'author_id' => (string) ($val['from']['id'] ?? ''),
+                            'author_name' => $val['from']['username'] ?? 'Instagram User',
+                            'body' => (string) $val['text'],
+                        ]);
+                        if ($saved) {
+                            $commentsHandled++;
+                        }
+                    }
+                }
+            }
+
             $parsed = $adapter->parseInboundMessage($request->all());
             $ingested = 0;
             foreach ($parsed as $msg) {
@@ -58,7 +92,7 @@ class WebhookController extends Controller
                 }
             }
 
-            return response()->json(['success' => true, 'ingested' => $ingested]);
+            return response()->json(['success' => true, 'ingested' => $ingested, 'comments_handled' => $commentsHandled]);
         }
 
         if ($category === 'courier') {

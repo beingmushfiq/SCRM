@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bot, MessageSquare, Send, ScanLine, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { Bot, MessageSquare, Send, ScanLine, ShieldCheck, ShieldAlert, Clock, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
 import { get, post } from '@/lib/api'
 import { getEcho } from '@/lib/echo'
 import { useAuthStore } from '@/stores/authStore'
-import type { ApiResponse, Conversation, ConversationMessage, Customer, ExtractedOrder, Order, PaginatedResponse } from '@/types'
+import type { ApiResponse, CannedResponse, Conversation, ConversationMessage, Customer, ExtractedOrder, Order, PaginatedResponse } from '@/types'
 
 export function Inbox() {
   const navigate = useNavigate()
@@ -21,6 +21,9 @@ export function Inbox() {
   const [channel, setChannel] = useState('all')
   const [replyText, setReplyText] = useState('')
   const [aiDrafted, setAiDrafted] = useState(false)
+  const [isInternal, setIsInternal] = useState(false)
+  const [macros, setMacros] = useState<CannedResponse[]>([])
+  const [kbSources, setKbSources] = useState<string[]>([])
   const [extracted, setExtracted] = useState<ExtractedOrder | null>(null)
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
@@ -46,6 +49,11 @@ export function Inbox() {
       .finally(() => {
         if (active) setLoading(false)
       })
+    get<ApiResponse<CannedResponse[]>>('/inbox/canned-responses')
+      .then((res) => {
+        if (active) setMacros(res.data.data || [])
+      })
+      .catch(() => {})
     return () => {
       active = false
     }
@@ -89,6 +97,7 @@ export function Inbox() {
       const res = await post<ApiResponse<ConversationMessage>>(`/inbox/conversations/${activeConv.id}/reply`, {
         body: replyText,
         ai_generated: aiDrafted,
+        is_internal: isInternal,
       })
       setActiveConv({
         ...activeConv,
@@ -96,6 +105,7 @@ export function Inbox() {
       })
       setReplyText('')
       setAiDrafted(false)
+      setKbSources([])
       void refreshConversations()
     } catch {
       toast.error('Failed to send reply')
@@ -108,10 +118,12 @@ export function Inbox() {
     if (!activeConv) return
     setWorking(true)
     try {
-      const res = await post<ApiResponse<{ draft: string; source: string }>>(`/inbox/conversations/${activeConv.id}/ai-draft`)
+      const res = await post<ApiResponse<{ draft: string; source: string; kb_sources?: { title: string }[] }>>(`/inbox/conversations/${activeConv.id}/ai-draft`)
       setReplyText(res.data.data.draft)
       setAiDrafted(true)
-      toast.success(`Draft ready (${res.data.data.source})`)
+      setIsInternal(false)
+      setKbSources((res.data.data.kb_sources || []).map((s) => s.title))
+      toast.success(`RAG-grounded draft ready (${res.data.data.source})`)
     } catch {
       toast.error('Failed to draft reply')
     } finally {
@@ -205,6 +217,14 @@ export function Inbox() {
                     <Badge variant="secondary" className="text-[10px] capitalize">{c.channel}</Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">{c.last_message_preview || 'No messages'}</p>
+                  {c.sla_breached && (
+                    <Badge variant="destructive" className="mt-1 gap-1 text-[9px]"><Clock className="h-2.5 w-2.5" /> SLA Breached</Badge>
+                  )}
+                  {!c.first_responded_at && c.first_response_due_at && !c.sla_breached && (
+                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-amber-600">
+                      <Clock className="h-2.5 w-2.5" /> Reply due {new Date(c.first_response_due_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
                 </button>
               ))
             )}
@@ -227,8 +247,17 @@ export function Inbox() {
                 (activeConv.messages || []).map((m) => (
                   <div
                     key={m.id}
-                    className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.direction === 'outbound' ? 'ml-auto bg-primary text-primary-foreground' : 'bg-muted'}`}
+                    className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
+                      m.is_internal
+                        ? 'ml-auto border border-amber-300 bg-amber-50 text-amber-900'
+                        : m.direction === 'outbound'
+                          ? 'ml-auto bg-primary text-primary-foreground'
+                          : 'bg-muted'
+                    }`}
                   >
+                    {m.is_internal && (
+                      <p className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold uppercase"><Lock className="h-2.5 w-2.5" /> Internal Note</p>
+                    )}
                     <p>{m.body}</p>
                     <p className="mt-1 text-[10px] opacity-70">
                       {new Date(m.created_at).toLocaleTimeString()} {m.ai_generated ? '· AI' : ''}
@@ -240,19 +269,42 @@ export function Inbox() {
 
             {activeConv && (
               <div className="space-y-2 border-t pt-3">
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   <Button size="sm" variant="outline" disabled={working} onClick={() => void handleAiDraft()}>
                     <Bot className="mr-1 h-3.5 w-3.5" /> AI Draft Reply
                   </Button>
                   <Button size="sm" variant="outline" disabled={working} onClick={() => void handleExtractOrder()}>
                     <ScanLine className="mr-1 h-3.5 w-3.5" /> Extract Order
                   </Button>
+                  <Button
+                    size="sm"
+                    variant={isInternal ? 'secondary' : 'ghost'}
+                    onClick={() => setIsInternal((v) => !v)}
+                  >
+                    <Lock className="mr-1 h-3.5 w-3.5" /> {isInternal ? 'Internal Note ON' : 'Note'}
+                  </Button>
                 </div>
+                {kbSources.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {kbSources.map((s, i) => <Badge key={i} variant="secondary" className="text-[10px]">RAG: {s}</Badge>)}
+                  </div>
+                )}
+                {replyText.startsWith('/') && macros.length > 0 && (
+                  <div className="flex flex-wrap gap-1 rounded border bg-muted/40 p-1.5">
+                    {macros
+                      .filter((m) => m.shortcut.includes(replyText.slice(1).toLowerCase()))
+                      .map((m) => (
+                        <Button key={m.id} size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => setReplyText(m.body)}>
+                          /{m.shortcut}
+                        </Button>
+                      ))}
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <Input
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
-                    placeholder="Type a reply..."
+                    placeholder={isInternal ? 'Write a private team note...' : 'Type a reply or / for macros...'}
                     onKeyDown={(e) => e.key === 'Enter' && void handleReply()}
                   />
                   <Button disabled={working || !replyText.trim()} onClick={() => void handleReply()}>

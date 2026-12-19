@@ -455,6 +455,7 @@ export interface ConversationMessage {
   body: string;
   media_url?: string | null;
   ai_generated: boolean;
+  is_internal?: boolean;
   created_at: string;
 }
 
@@ -470,6 +471,9 @@ export interface Conversation {
   unread_count: number;
   last_message_preview?: string | null;
   last_message_at?: string | null;
+  first_response_due_at?: string | null;
+  first_responded_at?: string | null;
+  sla_breached?: boolean;
   messages?: ConversationMessage[];
 }
 
@@ -564,4 +568,39 @@ export interface AiAgentSession {
   parsed_intent?: { intent?: string; confidence?: number; method?: string } | null;
   escalation_reason?: string | null;
   created_at: string;
+}
+
+// ============================================================
+// Phase 6: RAG Knowledge Base, Social Comments & Canned Macros
+// ============================================================
+
+export interface KnowledgeBaseEntry {
+  id: number;
+  category: 'faq' | 'policy' | 'delivery' | 'product_note';
+  title: string;
+  content: string;
+  keywords?: string | null;
+  is_active: boolean;
+}
+
+export interface CannedResponse {
+  id: number;
+  shortcut: string;
+  title: string;
+  body: string;
+  category?: string | null;
+}
+
+export interface SocialComment {
+  id: number;
+  platform: 'facebook' | 'instagram';
+  external_comment_id: string;
+  author_name?: string | null;
+  body: string;
+  public_reply?: string | null;
+  private_dm?: string | null;
+  conversation_id?: number | null;
+  reply_status: string;
+  is_sandbox: boolean;
+  replied_at?: string | null;
 }

@@ -27,6 +27,8 @@ import {
   TrendingUp,
   KeyRound,
   CreditCard,
+  BookOpen,
+  MessageCircle,
   ChevronsLeft,
   ChevronsRight,
   type LucideIcon,
@@ -66,6 +68,8 @@ const iconMap: Record<string, LucideIcon> = {
   TrendingUp,
   KeyRound,
   CreditCard,
+  BookOpen,
+  MessageCircle,
 }
 
 export function Sidebar() {

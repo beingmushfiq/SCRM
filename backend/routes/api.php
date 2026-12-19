@@ -6,12 +6,14 @@ use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuditController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\CommentAutomationController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DeveloperController;
 use App\Http\Controllers\Api\FulfillmentController;
 use App\Http\Controllers\Api\InboxController;
 use App\Http\Controllers\Api\IntegrationController;
+use App\Http\Controllers\Api\KnowledgeBaseController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\LogisticsController;
 use App\Http\Controllers\Api\NotificationController;
@@ -23,6 +25,7 @@ use App\Http\Controllers\Api\ProfitController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\SettingsController;
 use App\Http\Controllers\Api\TaskController;
+use App\Http\Controllers\Api\TrackingController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\WebhookController;
 use App\Http\Controllers\Api\WorkflowController;
@@ -30,6 +33,12 @@ use Illuminate\Support\Facades\Route;
 
 // Public Routes (rate limited)
 Route::middleware('throttle:10,1')->post('/auth/login', [AuthController::class, 'login']);
+
+// Public Order Tracking Portal (rate limited, phone last-4 verified)
+Route::middleware('throttle:30,1')->prefix('public/track')->group(function () {
+    Route::get('/', [TrackingController::class, 'lookup']);
+    Route::post('/request', [TrackingController::class, 'requestChange']);
+});
 
 // Tenant-scoped Public Webhooks (signature verified inside controller)
 Route::middleware('throttle:120,1')->prefix('webhooks/{tenantSlug}/{category}/{provider}')->group(function () {
@@ -102,12 +111,26 @@ Route::middleware(['auth:sanctum', 'tenant', 'audit'])->group(function () {
 
     // Omnichannel Inbox (Admin, Agent, Telesales)
     Route::middleware('role:admin,agent,telesales')->prefix('inbox')->group(function () {
+        Route::get('/canned-responses', [InboxController::class, 'cannedResponses']);
+        Route::post('/canned-responses', [InboxController::class, 'storeCannedResponse']);
+        Route::delete('/canned-responses/{id}', [InboxController::class, 'deleteCannedResponse']);
         Route::get('/conversations', [InboxController::class, 'conversations']);
         Route::get('/conversations/{id}', [InboxController::class, 'show']);
         Route::put('/conversations/{id}', [InboxController::class, 'update']);
         Route::post('/conversations/{id}/reply', [InboxController::class, 'reply']);
         Route::post('/conversations/{id}/ai-draft', [InboxController::class, 'aiDraft']);
         Route::post('/conversations/{id}/extract-order', [InboxController::class, 'extractOrder']);
+    });
+
+    // Hybrid RAG Knowledge Base & AI Comment-to-DM Automation
+    Route::middleware('role:admin,agent,telesales')->group(function () {
+        Route::get('/knowledge-base', [KnowledgeBaseController::class, 'index']);
+        Route::post('/knowledge-base', [KnowledgeBaseController::class, 'store']);
+        Route::put('/knowledge-base/{id}', [KnowledgeBaseController::class, 'update']);
+        Route::delete('/knowledge-base/{id}', [KnowledgeBaseController::class, 'destroy']);
+        Route::post('/knowledge-base/test-query', [KnowledgeBaseController::class, 'testQuery']);
+        Route::get('/social-comments', [CommentAutomationController::class, 'index']);
+        Route::post('/social-comments/simulate', [CommentAutomationController::class, 'simulate']);
     });
 
     // Payments & COD Reconciliation (Admin & Agent)

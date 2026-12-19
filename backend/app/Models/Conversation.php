@@ -23,6 +23,9 @@ class Conversation extends Model
         'unread_count',
         'last_message_preview',
         'last_message_at',
+        'first_response_due_at',
+        'first_responded_at',
+        'sla_breached',
     ];
 
     protected function casts(): array
@@ -30,6 +33,9 @@ class Conversation extends Model
         return [
             'unread_count' => 'integer',
             'last_message_at' => 'datetime',
+            'first_response_due_at' => 'datetime',
+            'first_responded_at' => 'datetime',
+            'sla_breached' => 'boolean',
         ];
     }
 

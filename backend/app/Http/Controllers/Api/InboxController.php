@@ -48,6 +48,7 @@ class InboxController extends Controller
         $data = $request->validate([
             'body' => 'required|string|max:4000',
             'ai_generated' => 'sometimes|boolean',
+            'is_internal' => 'sometimes|boolean',
         ]);
 
         $conversation = Conversation::findOrFail($id);
@@ -55,10 +56,43 @@ class InboxController extends Controller
             $conversation,
             $data['body'],
             $request->user()->id,
-            (bool) ($data['ai_generated'] ?? false)
+            (bool) ($data['ai_generated'] ?? false),
+            (bool) ($data['is_internal'] ?? false),
         );
 
         return response()->json(['success' => true, 'data' => $message], 201);
+    }
+
+    public function cannedResponses(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'data' => \App\Models\CannedResponse::orderBy('shortcut')->get(),
+        ]);
+    }
+
+    public function storeCannedResponse(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'shortcut' => 'required|string|max:48|alpha_dash',
+            'title' => 'required|string|max:120',
+            'body' => 'required|string|max:2000',
+            'category' => 'nullable|string|max:48',
+        ]);
+
+        $macro = \App\Models\CannedResponse::updateOrCreate(
+            ['tenant_id' => $request->user()->tenant_id, 'shortcut' => strtolower($data['shortcut'])],
+            ['title' => $data['title'], 'body' => $data['body'], 'category' => $data['category'] ?? null]
+        );
+
+        return response()->json(['success' => true, 'data' => $macro], 201);
+    }
+
+    public function deleteCannedResponse(int $id): JsonResponse
+    {
+        \App\Models\CannedResponse::findOrFail($id)->delete();
+
+        return response()->json(['success' => true, 'message' => 'Macro deleted']);
     }
 
     public function aiDraft(int $id): JsonResponse

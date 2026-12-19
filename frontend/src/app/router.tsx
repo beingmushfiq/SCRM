@@ -37,12 +37,17 @@ import { AiAgentsList } from '@/pages/AiAgentsList'
 import { ProfitDashboard } from '@/pages/ProfitDashboard'
 import { DeveloperPortal } from '@/pages/DeveloperPortal'
 import { BillingPage } from '@/pages/BillingPage'
+import { KnowledgeBase } from '@/pages/KnowledgeBase'
+import { SocialComments } from '@/pages/SocialComments'
+import { PublicTrackOrder } from '@/pages/PublicTrackOrder'
 
 export function Router() {
   return (
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/track" element={<PublicTrackOrder />} />
+        <Route path="/track/:code" element={<PublicTrackOrder />} />
 
         <Route
           path="/"
@@ -279,6 +284,22 @@ export function Router() {
             element={
               <ProtectedRoute requiredRoles={['admin']}>
                 <WorkflowsList />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="knowledge-base"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent', 'telesales']}>
+                <KnowledgeBase />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="comments"
+            element={
+              <ProtectedRoute requiredRoles={['admin', 'agent', 'telesales']}>
+                <SocialComments />
               </ProtectedRoute>
             }
           />
